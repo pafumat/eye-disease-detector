@@ -276,19 +276,48 @@ def _to_jpeg_b64(img: Image.Image, max_side: int = 1568) -> str:
     return base64.standard_b64encode(buf.getvalue()).decode()
 
 
+def _client(api_key: str | None = None):
+    import anthropic
+    return anthropic.Anthropic(api_key=api_key) if api_key else anthropic.Anthropic()
+
+
+def _friendly_error(e: Exception) -> str:
+    import anthropic
+    if isinstance(e, anthropic.AuthenticationError):
+        return "Claude: the API key or sign-in was rejected. Check the key, or run `ant auth login` again."
+    if isinstance(e, anthropic.PermissionDeniedError):
+        return "Claude: this account isn't allowed to use the model (check credits and workspace)."
+    if isinstance(e, anthropic.RateLimitError):
+        return "Claude: rate limited - wait a minute and try again."
+    if isinstance(e, anthropic.APIStatusError):
+        return f"Claude API error {e.status_code}: {e.message}"
+    if isinstance(e, anthropic.APIConnectionError):
+        return "Claude: could not reach the API - check the internet connection."
+    if isinstance(e, TypeError):  # raised by the SDK when no credential is configured at all
+        return "Claude: not connected. Run `ant auth login`, set ANTHROPIC_API_KEY, or paste a key in the app."
+    raise e
+
+
+def claude_connection(api_key: str | None = None) -> tuple[bool, str]:
+    """Check the credentials with a free call (lists models; no photo is sent). Returns (ok, message)."""
+    try:
+        _client(api_key).models.retrieve(CLAUDE_MODEL)
+    except Exception as e:
+        return False, _friendly_error(e)
+    return True, "Connected with your API key." if api_key else "Connected with your Anthropic sign-in."
+
+
 def claude_review(img: Image.Image, results: list[EyeResult], api_key: str | None = None) -> ClaudeReview:
     """Ask Claude for a second opinion on the photo. Sends the photo to Anthropic's API.
 
     Credentials: api_key if given, else whatever the SDK finds (ANTHROPIC_API_KEY or an `ant auth login` sign-in).
     Raises RuntimeError with a readable message on failure.
     """
-    import anthropic
-
     classifier_text = "\n".join(
         f"- {r.label}: {r.verdict}; all classes: " + ", ".join(f"{c} {p:.0%}" for c, p in r.probs.items())
         for r in results)
     try:
-        client = anthropic.Anthropic(api_key=api_key) if api_key else anthropic.Anthropic()
+        client = _client(api_key)
         response = client.beta.messages.parse(
             model=CLAUDE_MODEL,
             max_tokens=16000,
@@ -303,18 +332,8 @@ def claude_review(img: Image.Image, results: list[EyeResult], api_key: str | Non
                 {"type": "text", "text": f"Trained classifier output:\n{classifier_text}\n\nReview this eye photo."},
             ]}],
         )
-    except anthropic.AuthenticationError:
-        raise RuntimeError("Claude: the API key or sign-in was rejected. Check the key, or run `ant auth login` again.")
-    except anthropic.PermissionDeniedError:
-        raise RuntimeError("Claude: this account isn't allowed to use the model (check credits and workspace).")
-    except anthropic.RateLimitError:
-        raise RuntimeError("Claude: rate limited - wait a minute and try again.")
-    except anthropic.APIStatusError as e:
-        raise RuntimeError(f"Claude API error {e.status_code}: {e.message}")
-    except anthropic.APIConnectionError:
-        raise RuntimeError("Claude: could not reach the API - check the internet connection.")
-    except TypeError as e:  # raised by the SDK when no credential is configured at all
-        raise RuntimeError("Claude: no credentials. Run `ant auth login`, set ANTHROPIC_API_KEY, or paste a key in the app.") from e
+    except Exception as e:
+        raise RuntimeError(_friendly_error(e)) from e
 
     if response.stop_reason == "refusal":
         raise RuntimeError("Claude declined to review this photo.")

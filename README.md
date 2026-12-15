@@ -23,18 +23,28 @@ pip install -r requirements.txt
 python app.py
 ```
 
-Your browser opens a local page (http://127.0.0.1:7860). Upload photos and click **Check photos**. On the first run, the trained model (about 110 MB) and two small face-finding models download into `models/`. Everything runs on your computer; nothing is shared publicly.
+A browser tab opens by itself with the app. If it doesn't, copy the address the terminal prints (usually `http://127.0.0.1:7860`) into your browser. The app runs only on your computer, so that address works only while `python app.py` is running, and only on that computer. Keep the terminal open while you use it; press Ctrl+C to stop.
+
+On the first run, the trained model (about 110 MB) and two small face-finding models download into `models/`.
+
+### Using the app
+
+1. **Choose how to check.**
+   - **Trained model only:** free and private. Nothing leaves your computer.
+   - **Trained model + Claude:** Claude also reviews the photo, looking for things the model wasn't trained on (a blood patch, yellowish whites, eyelid crusting, a drooping lid). See *Connecting Claude* below.
+2. **Add your eye photos.** Drag them in or click to browse. JPG, PNG and iPhone HEIC all work, and several at once is fine. Thumbnails appear so you can check you picked the right ones.
+3. **Click "Check my eyes".** Each eye gets a result card: the verdict, a heat-map of where the model looked, how much the eye resembles each condition, photo-quality warnings and, in Claude mode, Claude's review with an urgency level.
 
 **For good photos:** use daylight with no flash (flash glare can look like a cataract). Take either one eye filling most of the frame with the eyelids visible, or the whole face from about 30 cm (each eye is then found and checked separately). Make sure the eye is in focus.
 
-## Optional: connect Claude
+## Connecting Claude
 
-Claude's second opinion uses your own Anthropic Console account. API use is billed separately from a claude.ai subscription, at a few cents per photo.
+Claude's review uses an **Anthropic Console** account (pay as you go, a few cents per photo). A Claude.ai Pro or Max subscription can't be connected to other apps; the Console is a separate account you can create at [platform.claude.com](https://platform.claude.com).
 
-1. **Recommended: sign in in your browser.** Install the Anthropic CLI (`brew install anthropics/tap/ant` on macOS), then run `ant auth login`. The app picks up the sign-in automatically; there's no key to copy.
-2. **Or use an API key.** Create one at https://platform.claude.com/keys/api-keys, then either paste it into the app's password field (it's kept in memory only, never saved) or `export ANTHROPIC_API_KEY=...` before starting the app.
+1. **Recommended: sign in in your browser.** Install the [Anthropic CLI](https://github.com/anthropics/anthropic-cli) (`brew install anthropics/tap/ant` on macOS), run `ant auth login`, then click **Check connection** in the app. There's no key to copy.
+2. **Or paste an API key.** Create one on the [API keys page](https://platform.claude.com/settings/keys), paste it into the app and click **Check connection**. The key stays in the page's memory and is never saved. You can also `export ANTHROPIC_API_KEY=...` before starting the app.
 
-**Privacy:** when you tick "Ask Claude", that photo is sent to Anthropic's API. Leave it unticked to keep everything on your computer.
+**Check connection** makes a free test call; no photo is sent. **Privacy:** in Claude mode, each photo where an eye is found is sent to Anthropic's API. Photos rejected as "not an eye" are never sent. Choose "Trained model only" to keep everything on your computer.
 
 ## How it works
 
