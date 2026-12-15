@@ -29,15 +29,21 @@ On the first run, the trained model (about 110 MB) and two small face-finding mo
 
 ### Using the app
 
-1. **Choose how to check.** Pick one of four cards:
-   - **🖥️ Trained model only:** free and private. Nothing leaves your computer.
-   - **🟠 Claude subscription:** adds a short review by Claude Opus on your Claude Pro or Max plan.
-   - **🟢 ChatGPT subscription:** adds the same review by ChatGPT on your ChatGPT Plus or Pro plan.
-   - **🔑 Anthropic API key:** the Claude review, paid per photo, for people without a plan.
+1. **Choose how to check.** Pick one of four options:
+   - **Trained model only:** free and private. Nothing leaves your computer.
+   - **Claude subscription:** adds a short review by Claude Opus on your Claude Pro or Max plan.
+   - **ChatGPT subscription:** adds the same review by ChatGPT on your ChatGPT Plus or Pro plan.
+   - **Anthropic API key:** the Claude review, paid per photo, for people without a plan.
 
-   The AI review looks for things the trained model doesn't know, such as a blood patch, yellowish whites, eyelid crusting or a drooping lid. It gives an urgency level, up to four findings, the parts that look fine, and whether it agrees with the model. Each choice shows its own setup steps and a **Check setup** button.
+   The AI review looks for things the trained model doesn't know, such as a blood patch, yellowish whites, eyelid crusting or a drooping lid. It gives an urgency level, up to four findings, the parts that look fine, and whether it agrees with the model. Each AI option shows its own setup steps and a **Check setup** button.
 2. **Add your eye photos.** Drag them in or click to browse. JPG, PNG and iPhone HEIC all work, and several at once is fine.
-3. **Click "Check my eyes".** Each eye gets a card: the verdict, a heat-map of where the model looked, how much the eye resembles each condition and, if you chose an AI, its review.
+3. **Click "Check my eyes".** The result reads like an eye chart, from the most important line down:
+   - **Verdict:** looks normal, resembles a condition, not sure, or needs urgent care.
+   - **Next step:** what to do, from "no action needed" to "see an eye doctor in the next few days" or "get urgent care today".
+   - **How sure:** the model's confidence for each condition.
+   - **Details:** what the model saw, a heat map of where it looked and, if you chose an AI option, its review.
+
+   With several photos, each one gets a tab. If the AI review finds something more serious than the trained model, the result follows the more cautious of the two and says so.
 
 **For good photos:** use daylight with no flash (flash glare can look like a cataract). Take either one eye filling most of the frame with the eyelids visible, or the whole face from about 30 cm (each eye is then found and checked separately). Make sure the eye is in focus.
 

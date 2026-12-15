@@ -1,0 +1,372 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-15T14:22:45+00:00",
+  "title": "Design System: Eye check",
+  "extensions": {
+    "colorMeta": {
+      "ink": {
+        "role": "primary",
+        "displayName": "Chart Ink",
+        "canonical": "#0d0d0d",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "ink-2": {
+        "role": "neutral",
+        "displayName": "Ink 2",
+        "canonical": "#3a3a3a",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "ink-3": {
+        "role": "neutral",
+        "displayName": "Ink 3",
+        "canonical": "#616161",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "ghost": {
+        "role": "neutral",
+        "displayName": "Ghost",
+        "canonical": "#8a8a8a",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "hair": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "#e2e2e2",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "wash": {
+        "role": "neutral",
+        "displayName": "Wash",
+        "canonical": "#f5f5f4",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a4",
+          "#c9c9c8",
+          "#eeeeed"
+        ]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Paper",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "duo-red": {
+        "role": "secondary",
+        "displayName": "Duochrome Red",
+        "canonical": "#b3261e",
+        "tonalRamp": [
+          "#1f0000",
+          "#4c0302",
+          "#7e0d0a",
+          "#af241d",
+          "#cd594c",
+          "#e6877a",
+          "#feb4a8",
+          "#ffe9e5"
+        ]
+      },
+      "duo-green": {
+        "role": "secondary",
+        "displayName": "Duochrome Green",
+        "canonical": "#1e7b34",
+        "tonalRamp": [
+          "#001002",
+          "#012e0c",
+          "#05511b",
+          "#1a7430",
+          "#4d9558",
+          "#7db583",
+          "#abd6af",
+          "#dbf8dd"
+        ]
+      },
+      "amber": {
+        "role": "tertiary",
+        "displayName": "Amber",
+        "canonical": "#8f5400",
+        "tonalRamp": [
+          "#150800",
+          "#381e00",
+          "#5f3703",
+          "#89530c",
+          "#aa7641",
+          "#c79c72",
+          "#e4c2a3",
+          "#ffead8"
+        ]
+      },
+      "blue": {
+        "role": "tertiary",
+        "displayName": "Signal Blue",
+        "canonical": "#1f5fa8",
+        "tonalRamp": [
+          "#000b1f",
+          "#01244d",
+          "#0c417b",
+          "#2361aa",
+          "#5385c2",
+          "#80a8da",
+          "#aeccf2",
+          "#e4f0ff"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Line one of the chart: the verdict."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Line two: the next step."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Page headline in the control column."
+      },
+      "body-large": {
+        "displayName": "Body Large",
+        "purpose": "Line three: how sure."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Default text and the reason under the next step."
+      },
+      "body-small": {
+        "displayName": "Body Small",
+        "purpose": "Line four details, AI review, setup copy."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Field labels above controls."
+      },
+      "margin-label": {
+        "displayName": "Margin Label",
+        "purpose": "Right-margin labels on chart lines, like acuity numbers."
+      }
+    },
+    "shadows": [],
+    "motion": [
+      {
+        "name": "ease",
+        "value": "cubic-bezier(.16, 1, .3, 1)",
+        "purpose": "The one easing curve for every transition and the result reveal."
+      },
+      {
+        "name": "state-change",
+        "value": ".18s var(--ease)",
+        "purpose": "Background and colour changes on hover and selection."
+      },
+      {
+        "name": "settle",
+        "value": "0.42s, 60ms stagger, translateY(8px) and blur(2px) to none",
+        "purpose": "Chart lines settle in top to bottom when a result arrives."
+      },
+      {
+        "name": "grow",
+        "value": "0.6s, 0.15s delay, scaleX(0) to 1",
+        "purpose": "Confidence bars grow from the left."
+      },
+      {
+        "name": "shimmer",
+        "value": "1.4s linear infinite",
+        "purpose": "Skeleton lines while a check runs."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "animation: none",
+        "purpose": "Settle, grow and shimmer are all off under prefers-reduced-motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "stack",
+        "value": "980px"
+      },
+      {
+        "name": "phone",
+        "value": "560px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one full-width action: Check my eyes.",
+      "html": "<button class=\"ds-primary\">Check my eyes</button> <button class=\"ds-primary\" disabled>Check my eyes</button>",
+      "css": ":host{--ink:#0d0d0d;--ink-2:#3a3a3a;--ink-3:#616161;--ghost:#8a8a8a;--hair:#e2e2e2;--wash:#f5f5f4;--paper:#fff;--red:#b3261e;--green:#1e7b34;--amber:#8f5400;--blue:#1f5fa8;--ease:cubic-bezier(.16,1,.3,1);font:400 17px/1.5 'Hanken Grotesk',system-ui,sans-serif;color:var(--ink)} .ds-primary{display:block;width:100%;margin-top:12px;padding:17px;border:1px solid var(--ink);border-radius:0;background:var(--ink);color:var(--paper);font:inherit;font-size:17px;font-weight:700;letter-spacing:-.005em;cursor:pointer;transition:background-color .18s var(--ease)} .ds-primary:hover:not(:disabled){background:#2b2b2b} .ds-primary:active:not(:disabled){background:#2b2b2b} .ds-primary:focus-visible{outline:2px solid var(--ink);outline-offset:2px} .ds-primary:disabled{background:var(--paper);color:var(--ghost);border-color:var(--hair);cursor:not-allowed}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Outlined small action, such as Check setup.",
+      "html": "<button class=\"ds-secondary\">Check setup</button> <span class=\"ds-status ds-ok\">Ready.</span>",
+      "css": ":host{--ink:#0d0d0d;--ink-2:#3a3a3a;--ink-3:#616161;--ghost:#8a8a8a;--hair:#e2e2e2;--wash:#f5f5f4;--paper:#fff;--red:#b3261e;--green:#1e7b34;--amber:#8f5400;--blue:#1f5fa8;--ease:cubic-bezier(.16,1,.3,1);font:400 17px/1.5 'Hanken Grotesk',system-ui,sans-serif;color:var(--ink)} .ds-secondary{padding:9px 14px;border:1px solid var(--ink);border-radius:0;background:var(--paper);color:var(--ink);font:inherit;font-size:14px;font-weight:600;cursor:pointer} .ds-secondary:hover:not(:disabled),.ds-secondary:active{background:var(--wash)} .ds-secondary:focus-visible{outline:2px solid var(--ink);outline-offset:2px} .ds-secondary:disabled{color:var(--ghost);border-color:var(--hair);cursor:progress} .ds-status{margin-left:14px;font-size:14px;font-weight:600} .ds-ok{color:var(--green)}"
+    },
+    {
+      "name": "Method List",
+      "kind": "custom",
+      "refersTo": "method-option",
+      "description": "Ruled list of the four ways to check; the chosen row is solid ink.",
+      "html": "<fieldset class=\"ds-methods\"><label class=\"ds-method\"><input type=\"radio\" name=\"ds-m\" checked><span class=\"ds-m-name\">Trained model only</span><span class=\"ds-m-note\">Free. Photos stay here.</span></label><label class=\"ds-method\"><input type=\"radio\" name=\"ds-m\"><span class=\"ds-m-name\">Claude subscription</span><span class=\"ds-m-note\">Claude Opus. Pro or Max.</span></label></fieldset>",
+      "css": ":host{--ink:#0d0d0d;--ink-2:#3a3a3a;--ink-3:#616161;--ghost:#8a8a8a;--hair:#e2e2e2;--wash:#f5f5f4;--paper:#fff;--red:#b3261e;--green:#1e7b34;--amber:#8f5400;--blue:#1f5fa8;--ease:cubic-bezier(.16,1,.3,1);font:400 17px/1.5 'Hanken Grotesk',system-ui,sans-serif;color:var(--ink)} .ds-methods{border:0;margin:0;padding:0;max-width:440px} .ds-method{position:relative;display:grid;grid-template-columns:1fr auto;gap:12px;align-items:baseline;padding:13px 14px;border:1px solid var(--ink);margin-top:-1px;cursor:pointer;transition:background-color .18s var(--ease),color .18s var(--ease)} .ds-method input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer} .ds-m-name{font-weight:600;font-size:15px} .ds-m-note{font-size:13px;color:var(--ink-3)} .ds-method:hover,.ds-method:active{background:var(--wash)} .ds-method:has(input:checked){background:var(--ink);color:var(--paper)} .ds-method:has(input:checked) .ds-m-note{color:#d0d0d0} .ds-method:has(input:focus-visible){outline:2px solid var(--ink);outline-offset:2px;z-index:1}"
+    },
+    {
+      "name": "Drop Zone",
+      "kind": "input",
+      "refersTo": "drop-zone",
+      "description": "Dashed box for adding photos.",
+      "html": "<label class=\"ds-drop\"><input type=\"file\" multiple><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 15V4m0 0L7.5 8.5M12 4l4.5 4.5M5 14v5h14v-5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"square\"/></svg><span><strong>Drop photos here</strong>, or choose files</span></label>",
+      "css": ":host{--ink:#0d0d0d;--ink-2:#3a3a3a;--ink-3:#616161;--ghost:#8a8a8a;--hair:#e2e2e2;--wash:#f5f5f4;--paper:#fff;--red:#b3261e;--green:#1e7b34;--amber:#8f5400;--blue:#1f5fa8;--ease:cubic-bezier(.16,1,.3,1);font:400 17px/1.5 'Hanken Grotesk',system-ui,sans-serif;color:var(--ink)} .ds-drop{position:relative;display:flex;align-items:center;justify-content:center;gap:12px;min-height:104px;max-width:440px;border:1px dashed var(--ink);padding:16px;font-size:15px;text-align:center;cursor:pointer;transition:background-color .18s var(--ease)} .ds-drop input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%} .ds-drop:hover,.ds-drop:active{background:var(--wash)} .ds-drop:has(input:focus-visible){outline:2px solid var(--ink);outline-offset:2px}"
+    },
+    {
+      "name": "Key Input",
+      "kind": "input",
+      "refersTo": "input-key",
+      "description": "Square outlined text field for an API key.",
+      "html": "<input class=\"ds-input\" type=\"password\" placeholder=\"sk-ant-...\">",
+      "css": ":host{--ink:#0d0d0d;--ink-2:#3a3a3a;--ink-3:#616161;--ghost:#8a8a8a;--hair:#e2e2e2;--wash:#f5f5f4;--paper:#fff;--red:#b3261e;--green:#1e7b34;--amber:#8f5400;--blue:#1f5fa8;--ease:cubic-bezier(.16,1,.3,1);font:400 17px/1.5 'Hanken Grotesk',system-ui,sans-serif;color:var(--ink)} .ds-input{display:block;width:100%;max-width:440px;padding:11px 12px;font:inherit;font-size:15px;border:1px solid var(--ink);border-radius:0;background:var(--paper);color:var(--ink)} .ds-input:hover{background:var(--wash)} .ds-input:focus-visible,.ds-input:active{outline:2px solid var(--ink);outline-offset:0}"
+    },
+    {
+      "name": "Photo Tab",
+      "kind": "nav",
+      "refersTo": "photo-tab",
+      "description": "Tab per checked photo, with a tone square status.",
+      "html": "<div class=\"ds-tabs\" role=\"tablist\"><button class=\"ds-tab\" role=\"tab\" aria-selected=\"true\"><span class=\"ds-th\"></span><span class=\"ds-tt\"><span class=\"ds-tn\">IMG_0412</span><span class=\"ds-ts\"><i class=\"ds-good\"></i>Looks normal</span></span></button><button class=\"ds-tab\" role=\"tab\" aria-selected=\"false\"><span class=\"ds-th\"></span><span class=\"ds-tt\"><span class=\"ds-tn\">IMG_0413</span><span class=\"ds-ts\"><i class=\"ds-warn\"></i>See a doctor soon</span></span></button></div>",
+      "css": ":host{--ink:#0d0d0d;--ink-2:#3a3a3a;--ink-3:#616161;--ghost:#8a8a8a;--hair:#e2e2e2;--wash:#f5f5f4;--paper:#fff;--red:#b3261e;--green:#1e7b34;--amber:#8f5400;--blue:#1f5fa8;--ease:cubic-bezier(.16,1,.3,1);font:400 17px/1.5 'Hanken Grotesk',system-ui,sans-serif;color:var(--ink)} .ds-tabs{display:flex} .ds-tab{display:flex;align-items:center;gap:10px;padding:8px 16px 8px 8px;border:1px solid var(--ink);border-radius:0;margin-right:-1px;background:var(--paper);color:var(--ink);font:inherit;font-size:14px;text-align:left;white-space:nowrap;cursor:pointer;transition:background-color .18s var(--ease),color .18s var(--ease)} .ds-th{width:40px;height:40px;background:var(--wash)} .ds-tt{display:grid;gap:2px} .ds-tn{font-weight:600} .ds-ts{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--ink-2)} .ds-ts i{width:9px;height:9px;display:inline-block} .ds-good{background:var(--green)} .ds-warn{background:var(--amber)} .ds-tab:hover,.ds-tab:active{background:var(--wash)} .ds-tab:focus-visible{outline:2px solid var(--ink);outline-offset:2px;position:relative;z-index:1} .ds-tab[aria-selected=true]{background:var(--ink);color:var(--paper)} .ds-tab[aria-selected=true] .ds-ts{color:#d6d6d6}"
+    },
+    {
+      "name": "Chart Lines",
+      "kind": "custom",
+      "refersTo": "chart-line-verdict",
+      "description": "The eye-chart result: lines step down in size, labelled in a fixed right margin.",
+      "html": "<div class=\"ds-chart\"><div class=\"ds-line\"><div class=\"ds-l1\"><span class=\"ds-mark\"></span>Looks normal</div><div class=\"ds-k\">Verdict</div></div><div class=\"ds-line\"><div class=\"ds-l2\">No need to act now.<span class=\"ds-why\">Nothing the model knows was found.</span></div><div class=\"ds-k\">Next step</div></div><div class=\"ds-line\"><div class=\"ds-l3\"><div class=\"ds-bars\"><span class=\"ds-top\">Normal</span><div class=\"ds-track ds-top\"><div class=\"ds-fill\" style=\"width:94%\"></div></div><em class=\"ds-top\">94%</em><span>Cataract</span><div class=\"ds-track\"><div class=\"ds-fill\" style=\"width:4%\"></div></div><em>4%</em></div></div><div class=\"ds-k\">How sure</div></div></div>",
+      "css": ":host{--ink:#0d0d0d;--ink-2:#3a3a3a;--ink-3:#616161;--ghost:#8a8a8a;--hair:#e2e2e2;--wash:#f5f5f4;--paper:#fff;--red:#b3261e;--green:#1e7b34;--amber:#8f5400;--blue:#1f5fa8;--ease:cubic-bezier(.16,1,.3,1);font:400 17px/1.5 'Hanken Grotesk',system-ui,sans-serif;color:var(--ink)} .ds-line{display:grid;grid-template-columns:1fr 112px;gap:24px;align-items:baseline;padding:18px 0;border-bottom:1px solid var(--hair)} .ds-k{font-size:13px;font-weight:600;color:var(--ink-3);text-align:right} .ds-l1{font-size:clamp(44px,5.4vw,76px);font-weight:800;letter-spacing:-.035em;line-height:1} .ds-mark{display:inline-block;width:14px;height:14px;margin-right:14px;vertical-align:.12em;background:var(--green)} .ds-l2{font-size:30px;font-weight:650;letter-spacing:-.015em;line-height:1.2} .ds-why{display:block;font-size:17px;font-weight:400;letter-spacing:0;line-height:1.5;color:var(--ink-2);margin-top:8px} .ds-l3{font-size:19px;line-height:1.45} .ds-bars{display:grid;grid-template-columns:128px 1fr 56px;gap:9px 16px;align-items:center;font-size:15px;max-width:620px} .ds-track{height:8px;background:var(--hair)} .ds-fill{height:100%;background:var(--ink-3)} .ds-track.ds-top .ds-fill{background:var(--ink)} .ds-top{font-weight:700} .ds-bars em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums;font-weight:600} .ds-line:hover{background:transparent} .ds-line:focus-visible,.ds-line:active{outline:2px solid var(--ink);outline-offset:2px}"
+    },
+    {
+      "name": "Brand Bar",
+      "kind": "nav",
+      "refersTo": "",
+      "description": "Header with wordmark, duochrome mark and links over an ink rule.",
+      "html": "<header class=\"ds-bar\"><a class=\"ds-brand\" href=\"#\">Eye check<span class=\"ds-duo\"><i></i><i></i></span></a><nav class=\"ds-nav\"><a href=\"#\">Privacy</a><a href=\"#\">How it works<svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M7 17L17 7m0 0H9m8 0v8\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"square\"/></svg></a></nav></header>",
+      "css": ":host{--ink:#0d0d0d;--ink-2:#3a3a3a;--ink-3:#616161;--ghost:#8a8a8a;--hair:#e2e2e2;--wash:#f5f5f4;--paper:#fff;--red:#b3261e;--green:#1e7b34;--amber:#8f5400;--blue:#1f5fa8;--ease:cubic-bezier(.16,1,.3,1);font:400 17px/1.5 'Hanken Grotesk',system-ui,sans-serif;color:var(--ink)} .ds-bar{display:flex;align-items:center;height:64px;padding:0 48px;border-bottom:1px solid var(--ink)} .ds-brand{display:inline-flex;align-items:center;gap:12px;font-weight:800;font-size:21px;letter-spacing:-.02em;text-decoration:none;color:inherit} .ds-duo{display:inline-flex;width:26px;height:13px} .ds-duo i{flex:1} .ds-duo i:first-child{background:var(--red)} .ds-duo i:last-child{background:var(--green)} .ds-nav{margin-left:auto;display:flex;gap:28px;font-size:15px;font-weight:500} .ds-nav a{color:inherit;text-decoration:none;display:inline-flex;gap:4px;align-items:center;text-underline-offset:3px} .ds-nav a:hover,.ds-nav a:active{text-decoration:underline} a:focus-visible{outline:2px solid var(--ink);outline-offset:2px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Eye Chart",
+    "overview": "\n**Creative North Star: \"The Eye Chart\"**\n\nThe result reads like an eye chart. The verdict is the big top line, and each line below is smaller and more detailed: next step, how sure, details, AI review. Each line carries a short label in a fixed right margin, the way acuity numbers sit beside the rows of a Snellen chart. Readers who want only the answer stop at line one. Readers who want more read down.\n\nThe material is printed paper. The ground is white, the text is near-black, and hairline rules in ink and light grey divide the page. Nothing has a radius or a shadow. Colour is rationed: the red and green of the duochrome test from eye exams appear only as the small brand mark and as result state, and amber and blue join only for urgency levels. One sharp grotesk does all the speaking, at a chart-like range of sizes. The page deliberately avoids the category default of a centred hero, rounded cards and a blue call-to-action.",
+    "keyCharacteristics": [
+      "Result lines step down in size from verdict to details, each labelled in a fixed right margin.",
+      "White paper, near-black ink, 1px hairline rules; zero radius, zero shadow.",
+      "Red and green only as brand mark and result state; amber and blue only for urgency.",
+      "Selected controls go solid ink; everything else stays outlined.",
+      "One self-hosted variable grotesk (Hanken Grotesk); no external fonts or CDNs."
+    ],
+    "rules": [
+      {
+        "name": "The Duochrome Rule",
+        "body": "Red and green appear only as the brand mark and as result state. Never as decoration, link colour, section tint or button fill.",
+        "section": "colors"
+      },
+      {
+        "name": "The Not-by-Colour-Alone Rule",
+        "body": "Every tone square sits next to words that say the same thing (the verdict title, the urgency text, the tab status). An urgent next step adds the alert icon as well as the red.",
+        "section": "colors"
+      },
+      {
+        "name": "The Step-Down Rule",
+        "body": "Chart lines must get smaller as you read down: 76 to 30 to 19 to 15. A lower line is never set larger or heavier than the line above it.",
+        "section": "typography"
+      },
+      {
+        "name": "The Tabular Number Rule",
+        "body": "Confidence percentages are right-aligned with tabular numerals, so the column reads like a printed table.",
+        "section": "typography"
+      },
+      {
+        "name": "The Printed Chart Rule",
+        "body": "No box-shadow, no drop-shadow, no blur layers. If something needs to stand apart, give it a rule or a fill.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do set the verdict as the largest thing on the page (Display, up to 76px) and step each following line down in size.",
+      "Do label every chart line in the fixed 112px right margin, right-aligned at 600 13px in Ink 3.",
+      "Do turn the selected control solid Ink (#0d0d0d) with Paper text, and leave every unselected control outlined with a 1px ink border.",
+      "Do use Wash (#f5f5f4) as the one hover fill for outlined controls.",
+      "Do pair every tone square with words, and add the alert icon to urgent next steps.",
+      "Do keep small text at Ink 3 (#616161) or darker; Ghost (#8a8a8a) is only for large placeholder text, disabled controls and tone squares.",
+      "Do self-host every font and icon; the page loads nothing from other hosts."
+    ],
+    "donts": [
+      "Don't round any corner; radius is 0px everywhere.",
+      "Don't add shadows, glows or blur layers to create depth.",
+      "Don't use Duochrome Red or Green outside the brand mark and result state, or Amber and Blue outside urgency levels.",
+      "Don't centre the page into a hero with cards; the layout is a left control column and a right chart.",
+      "Don't add a second typeface for display or labels; Hanken Grotesk carries every role.",
+      "Don't animate anything except the chart lines settling and the bars growing, and never without the reduced-motion off switch."
+    ]
+  }
+}

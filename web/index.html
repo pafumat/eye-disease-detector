@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eye check</title>
+<meta name="description" content="A quick eye screening from a photo. Runs on your computer.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='8' height='16' fill='%23b3261e'/%3E%3Crect x='8' width='8' height='16' fill='%231e7b34'/%3E%3C/svg%3E">
+<link rel="preload" href="/static/fonts/hanken-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V4m0 0L7.5 8.5M12 4l4.5 4.5M5 14v5h14v-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3l9.5 17h-19z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="miter"/><path d="M12 10v5m0 2.2v.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><path d="M5.5 11h13v9h-13zM8.5 11V8a3.5 3.5 0 017 0v3" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M7 17L17 7m0 0H9m8 0v8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></symbol>
+</svg>
+
+<header class="bar">
+  <a class="brand" href="/" aria-label="Eye check, home">Eye check<span class="duo" aria-hidden="true"><i></i><i></i></span></a>
+  <nav aria-label="Links">
+    <a href="#privacy">Privacy</a>
+    <a href="https://github.com/pafumat/eye-disease-detector#how-it-works" target="_blank" rel="noopener">How it works<svg class="ic sm"><use href="#i-arrow"/></svg></a>
+    <a href="https://github.com/pafumat/eye-disease-detector" target="_blank" rel="noopener">Source code<svg class="ic sm"><use href="#i-arrow"/></svg></a>
+  </nav>
+</header>
+
+<main class="layout">
+  <aside class="controls">
+    <h1>A quick eye screening from one photo.</h1>
+    <p class="lead">The trained model runs on this computer and checks for cataract, conjunctivitis, pterygium and stye. Add an AI review to look for anything else it can see.</p>
+
+    <fieldset class="methods">
+      <legend class="label-row"><span>Choose how to check</span></legend>
+      <label class="method"><input type="radio" name="mode" value="local" checked><span class="m-name">Trained model only</span><span class="m-note">Free. Photos stay here.</span></label>
+      <label class="method"><input type="radio" name="mode" value="claude_code"><span class="m-name">Claude subscription</span><span class="m-note">Claude Opus. Pro or Max.</span></label>
+      <label class="method"><input type="radio" name="mode" value="codex"><span class="m-name">ChatGPT subscription</span><span class="m-note">Plus or Pro. Untested.</span></label>
+      <label class="method"><input type="radio" name="mode" value="api"><span class="m-name">Anthropic API key</span><span class="m-note">Pay per photo.</span></label>
+    </fieldset>
+
+    <div class="setup" id="setup" aria-live="polite"></div>
+
+    <div class="field">
+      <div class="label-row"><span id="photos-label">Add eye photos</span><span class="muted">JPG, PNG or HEIC</span></div>
+      <label class="drop" id="drop">
+        <input type="file" id="files" accept="image/*,.heic,.HEIC" multiple aria-labelledby="photos-label">
+        <svg class="ic"><use href="#i-upload"/></svg>
+        <span><strong>Drop photos here</strong>, or choose files</span>
+      </label>
+      <ul class="thumbs" id="thumbs" aria-label="Photos to check"></ul>
+    </div>
+
+    <button class="primary" id="run" type="button">Check my eyes</button>
+    <p class="hint" id="run-hint">Add at least one photo to start.</p>
+  </aside>
+
+  <section class="chart" aria-labelledby="chart-title">
+    <h2 class="sr-only" id="chart-title">Results</h2>
+    <div class="tabs" id="tabs" role="tablist" aria-label="Checked photos" hidden></div>
+    <div id="output" aria-live="polite">
+      <div class="eye-block empty">
+        <div class="line"><div class="l1 ghost">Your result appears here.</div><div class="k">Verdict</div></div>
+        <div class="line"><div class="l2 ghost">Then what to do next.</div><div class="k">Next step</div></div>
+        <div class="line"><div class="l3 ghost">How sure the model is, for each condition.</div><div class="k">How sure</div></div>
+        <div class="line"><div class="l4">
+          <p class="tips-title">For a good photo</p>
+          <ol class="tips">
+            <li>Use daylight and turn the flash off. Flash glare can look like a cataract.</li>
+            <li>Keep the eye in focus, with both eyelids visible.</li>
+            <li>Fill the photo with one eye, or take your face from about 30&nbsp;cm. Each eye is then checked on its own.</li>
+          </ol>
+        </div><div class="k">Details</div></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot" id="privacy">
+  <div class="foot-grid">
+    <p><strong>Not a medical device and not a diagnosis.</strong> A phone photo shows only the outside of the eye: glaucoma and retina problems can't be seen. If anything worries you, or you have pain or changes in your vision, see an eye doctor.</p>
+    <p><svg class="ic sm"><use href="#i-lock"/></svg> <strong>Privacy.</strong> The trained model runs on this computer and keeps your photos here. If you choose an AI option, each photo with an eye in it is sent to that company (Anthropic or OpenAI) for the review. Photos that aren't eyes are never sent.</p>
+    <p><strong>The model.</strong> Correct on 96.3% of eye photos it had never seen in testing, and it rejected all 257 non-eye test images. It knows four conditions; the AI review looks for others.</p>
+  </div>
+</footer>
+
+<template id="setup-local">
+  <p class="setup-text">Nothing to set up. Your photos never leave this computer.</p>
+</template>
+<template id="setup-claude_code">
+  <p class="setup-text">Uses your Claude Pro or Max plan, with Claude Opus. It counts toward your plan's usage, with no extra cost.</p>
+  <ol class="steps">
+    <li>Install Claude Code from <a href="https://claude.com/claude-code" target="_blank" rel="noopener">claude.com/claude-code</a>.</li>
+    <li>Open a terminal, type <code>claude</code> and sign in with your Claude account.</li>
+    <li>Check the setup below.</li>
+  </ol>
+  <p class="sends"><svg class="ic sm"><use href="#i-lock"/></svg> Photos with an eye in them are sent to Anthropic for the review.</p>
+  <div class="setup-actions"><button class="secondary" type="button" data-check>Check setup</button><span class="status" data-status></span></div>
+</template>
+<template id="setup-codex">
+  <p class="setup-text">Uses your ChatGPT Plus or Pro plan. It counts toward your plan's usage, with no extra cost. This option hasn't been tested with a real ChatGPT account yet.</p>
+  <ol class="steps">
+    <li>Install Codex, OpenAI's command-line tool, from <a href="https://developers.openai.com/codex/cli" target="_blank" rel="noopener">developers.openai.com/codex/cli</a>.</li>
+    <li>Open a terminal, type <code>codex login</code> and sign in with your ChatGPT account.</li>
+    <li>Check the setup below.</li>
+  </ol>
+  <p class="sends"><svg class="ic sm"><use href="#i-lock"/></svg> Photos with an eye in them are sent to OpenAI for the review.</p>
+  <div class="setup-actions"><button class="secondary" type="button" data-check>Check setup</button><span class="status" data-status></span></div>
+</template>
+<template id="setup-api">
+  <p class="setup-text">Pay per photo (a few cents) with an Anthropic Console account, if you don't have a Claude plan. Create one at <a href="https://platform.claude.com" target="_blank" rel="noopener">platform.claude.com</a>.</p>
+  <ol class="steps">
+    <li>Create a key on the <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">API keys page</a> and paste it below. It is kept in this page only, never saved.</li>
+    <li>Or run <code>ant auth login</code> in a terminal (<a href="https://github.com/anthropics/anthropic-cli" target="_blank" rel="noopener">install ant</a>) and leave the box empty.</li>
+  </ol>
+  <label class="key"><span class="sr-only">API key</span><input type="password" data-key placeholder="sk-ant-..." autocomplete="off" spellcheck="false"></label>
+  <p class="sends"><svg class="ic sm"><use href="#i-lock"/></svg> Photos with an eye in them are sent to Anthropic for the review.</p>
+  <div class="setup-actions"><button class="secondary" type="button" data-check>Check setup</button><span class="status" data-status></span></div>
+</template>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
