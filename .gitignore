@@ -1,0 +1,18 @@
+# Personal photos never leave this computer
+my_photos/*
+!my_photos/README.md
+
+# Local environment and caches
+.venv/
+__pycache__/
+.ipynb_checkpoints/
+.gradio/
+.DS_Store
+
+# Downloaded / generated files (the trained model is published as a GitHub release asset)
+data/
+models/
+
+# Secrets
+.env
+*.key
