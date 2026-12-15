@@ -16,3 +16,7 @@ models/
 # Secrets
 .env
 *.key
+
+# Impeccable: screenshots may show personal photos; local cache
+.impeccable/review/
+.impeccable/hook.cache.json

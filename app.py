@@ -1,267 +1,191 @@
-"""Eye check: a local web app. Upload eye photos, get the trained model's result and, if you choose, an AI review
+"""Eye check: a local web page. Upload eye photos, get the trained model's result and, if you choose, an AI review
 (Claude or ChatGPT, through your own plan or an API key).
 
 Run:  python app.py
-A browser tab opens by itself. The address is also printed in the terminal. Nothing is shared publicly.
+A browser tab opens by itself. The address is also printed in the terminal. The page is only reachable from this computer.
 """
 import base64
-import html
 import io
+import socket
+import sys
+import threading
+import webbrowser
+from pathlib import Path
 
-import gradio as gr
 import numpy as np
-from markdown_it import MarkdownIt
+import uvicorn
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from PIL import Image
 
 import eyecheck as ec
 
+WEB = Path(__file__).parent / "web"
 LOCAL, CLAUDE_SUB, CHATGPT_SUB, API = "local", "claude_code", "codex", "api"
-MODES = [("🖥️  Trained model only", LOCAL),
-         ("🟠  Claude subscription", CLAUDE_SUB),
-         ("🟢  ChatGPT subscription", CHATGPT_SUB),
-         ("🔑  Anthropic API key", API)]
+MODES = {LOCAL, CLAUDE_SUB, CHATGPT_SUB, API}
 AI_NAME = {CLAUDE_SUB: "Claude", CHATGPT_SUB: "ChatGPT", API: "Claude"}
-URGENCY = {"nothing_notable": ("Nothing notable", "good"), "routine_eye_exam": ("Mention at your next eye exam", "blue"),
-           "see_eye_doctor_soon": ("See an eye doctor soon", "warn"), "urgent_care_today": ("Seek urgent care today", "bad")}
-md = MarkdownIt()
-esc = html.escape
+URGENCY_RANK = {"nothing_notable": 0, "routine_eye_exam": 1, "see_eye_doctor_soon": 2, "urgent_care_today": 3}
 
-CSS = """
-.gradio-container {max-width: 920px !important; margin: auto;}
-#hero {text-align: center; padding: 34px 20px 26px; border-radius: 22px; margin-bottom: 8px; color: #fff;
-       background: linear-gradient(135deg, #0f766e 0%, #155e75 55%, #1e3a8a 100%);}
-#hero h1 {font-size: 2.4em; margin: 0 0 6px; color: #fff;}
-#hero p {margin: 0 auto; max-width: 620px; opacity: .92; font-size: 1.05em;}
-#hero .pills {margin-top: 14px; display: flex; gap: 8px; justify-content: center; flex-wrap: wrap;}
-#hero .pills span {background: rgba(255,255,255,.16); padding: 5px 12px; border-radius: 999px; font-size: .85em;}
-.step-title {display: flex; align-items: center; gap: 10px; font-size: 1.2em; font-weight: 650; margin: 22px 0 4px;}
-.step-title b {display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
-               background: #0f766e; color: #fff; font-size: .85em;}
-.step-sub {opacity: .75; margin: 0 0 8px 40px; font-size: .95em;}
-#mode .wrap {display: grid !important; grid-template-columns: repeat(2, 1fr); gap: 10px;}
-#mode label {width: 100%; padding: 16px !important; border-radius: 14px !important; font-size: 1.05em; font-weight: 600;}
-@media (max-width: 640px) {#mode .wrap {grid-template-columns: 1fr;}}
-.setup {padding: 14px 18px 6px !important; border-radius: 14px !important;}
-.setup ol {margin: 6px 0 4px; padding-left: 22px;} .setup li {margin: 4px 0;}
-.setup code {font-size: .95em;}
-#check-btn {font-size: 1.2em; padding: 16px; border-radius: 14px; background: #0f766e !important; color: #fff !important;}
-.card {border: 1px solid var(--border-color-primary); border-radius: 16px; padding: 18px; margin: 14px 0;
-       background: var(--block-background-fill); box-shadow: 0 2px 10px rgba(0,0,0,.05);}
-.card h3 {margin: 0 0 10px; font-size: 1.05em; opacity: .8;}
-.eye {display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-start; margin: 10px 0;}
-.eye figure {margin: 0; text-align: center; font-size: .8em; opacity: .9;}
-.eye img {width: 150px; height: 150px; object-fit: cover; border-radius: 12px; display: block;}
-.eye .info {flex: 1; min-width: 240px;}
-.badge {display: inline-block; padding: 5px 13px; border-radius: 999px; font-weight: 650; color: #fff; margin-bottom: 8px;}
-.good {background: #2e9e5b;} .warn {background: #d98a1c;} .bad {background: #d64545;} .blue {background: #3a7bd5;}
-.muted {background: #7a7f87;}
-.bar {display: flex; align-items: center; gap: 8px; font-size: .88em; margin: 3px 0;}
-.bar span {flex-shrink: 0;} .bar span:first-child {width: 110px;} .bar span:last-child {width: 40px; text-align: right;}
-.bar .track {flex: 1; height: 9px; background: var(--border-color-primary); border-radius: 9px; overflow: hidden;}
-.bar .fill {height: 100%; background: #3a7bd5; border-radius: 9px;}
-.bar .fill.top {background: #d64545;} .bar .fill.top.normal {background: #2e9e5b;}
-.note {font-size: .9em; opacity: .8; margin-top: 6px;}
-.ai {margin-top: 14px; padding: 14px 16px; border-radius: 12px; background: var(--background-fill-secondary);}
-.ai .head {display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 6px;}
-.ai .head .badge {margin: 0;} .ai p {margin: 6px 0;}
-.ai ul {margin: 6px 0; padding-left: 20px;} .ai li {margin: 3px 0;}
-.ai .conf {font-size: .8em; opacity: .7;}
-.ai .ok {color: #2e9e5b; font-size: .92em;}
-.ai .meta {font-size: .82em; opacity: .7; margin-top: 8px;}
-.thumbs {display: flex; gap: 8px; flex-wrap: wrap;}
-.thumbs img {width: 84px; height: 84px; object-fit: cover; border-radius: 10px;}
-#status-ok {color: #2e9e5b; font-weight: 600;} #status-bad {color: #d64545; font-weight: 600;}
-#foot {font-size: .85em; opacity: .75; text-align: center; margin-top: 18px;}
-"""
+app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+app.mount("/static", StaticFiles(directory=WEB), name="static")
 
 
-def data_uri(img, side: int = 340) -> str:
+def data_uri(img, side: int = 360) -> str:
     img = Image.fromarray(img) if isinstance(img, np.ndarray) else img.copy()
     img = img.convert("RGB"); img.thumbnail((side, side))
-    buf = io.BytesIO(); img.save(buf, format="JPEG", quality=85)
+    buf = io.BytesIO(); img.save(buf, format="JPEG", quality=86)
     return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
 
 
 def heat_overlay(r: ec.EyeResult) -> Image.Image:
-    import matplotlib
-    heat = (matplotlib.colormaps["jet"](r.heatmap)[..., :3] * 255).astype(np.uint8)
-    return Image.fromarray((0.6 * r.model_input * (255 if r.model_input.max() <= 1 else 1) + 0.4 * heat).clip(0, 255).astype(np.uint8))
+    """One red over a darkened photo: stronger red where the model looked more."""
+    photo = r.model_input * (255 if r.model_input.max() <= 1 else 1)
+    a = (np.clip(r.heatmap, 0, 1) * 0.8)[..., None]
+    out = photo * 0.55 * (1 - a) + np.array([214, 38, 30]) * a
+    return Image.fromarray(out.clip(0, 255).astype(np.uint8))
 
 
-def eye_html(r: ec.EyeResult) -> str:
+def verdict(r: ec.EyeResult, review: ec.ClaudeReview | None = None) -> tuple[str, str]:
+    """(tone, top line) for one eye. The AI review can only make it more cautious, never less."""
     if not r.is_eye:
-        badge = f'<span class="badge muted">Not an eye ({r.not_eye_prob:.0%} sure)</span>'
-        return (f'<div class="eye"><figure><img src="{data_uri(r.crop)}"><figcaption>your photo</figcaption></figure>'
-                f'<div class="info">{badge}<div class="note">This doesn\'t look like an eye. Upload a clear close-up of an '
-                f'eye, or a face photo taken from about 30 cm.</div></div></div>')
-    p = r.probs[r.top]
+        return "neutral", "Not an eye"
+    level = URGENCY_RANK[review.urgency] if review else 0
+    if level == 3:
+        return "urgent", "Needs urgent care"
+    if r.confident and r.top != "normal":
+        return "warn", f"Resembles {r.top}"
+    if level == 2:
+        return "warn", "Needs a closer look"
+    if level == 1:
+        return "info", "Mostly normal"
     if not r.confident:
-        badge = f'<span class="badge warn">Inconclusive - top guess {esc(r.top)} {p:.0%}</span>'
-    elif r.top == "normal":
-        badge = f'<span class="badge good">Looks normal ({p:.0%})</span>'
+        return "neutral", "Not sure"
+    return "good", "Looks normal"
+
+
+def next_step(r: ec.EyeResult, review: ec.ClaudeReview | None) -> tuple[str, str, str]:
+    """(tone, what to do, why) for one eye. The most cautious of the model and the AI review wins."""
+    if not r.is_eye:
+        return "neutral", "Try another photo.", "Use a close-up of one eye, or a face photo taken from about 30 cm."
+    level = URGENCY_RANK[review.urgency] if review else 0
+    if level == 3:
+        return ("urgent", "Get urgent care today.",
+                f"{review.urgency_reason} Go to an eye emergency service or an emergency department today.")
+    if level == 2 or (r.confident and r.top != "normal"):
+        why = review.urgency_reason if level == 2 else f"The photo resembles {r.top}. A photo can't confirm it, but an eye doctor can."
+        return "warn", "See an eye doctor in the next few days.", why
+    if level == 1:
+        return "info", "Mention it at your next eye exam.", review.urgency_reason
+    if not r.confident:
+        return "neutral", "Retake the photo.", "Use daylight without flash, with the eye in focus and the eyelids visible."
+    return "good", "No action needed.", "See an eye doctor if you notice pain, redness or changes in your vision."
+
+
+def review_json(rv: ec.ClaudeReview, who: str) -> dict:
+    return {"who": who, "urgency": rv.urgency, "urgency_text": ec.URGENCY_TEXT[rv.urgency], "summary": rv.summary,
+            "is_eye_photo": rv.is_eye_photo, "looks_normal": rv.looks_normal, "classifier_comment": rv.classifier_comment,
+            "photo_quality": rv.photo_quality, "photo_quality_notes": rv.photo_quality_notes,
+            "findings": [f.model_dump() for f in rv.findings]}
+
+
+def check_photo(img: Image.Image, mode: str, key: str | None) -> dict:
+    warnings, results = ec.quality_warnings(img), ec.classify(img)
+    review, review_error, who = None, None, AI_NAME.get(mode)
+    if mode != LOCAL and any(r.is_eye for r in results):
+        try:
+            review = (ec.claude_review(img, results, api_key=key) if mode == API
+                      else ec.subscription_review(mode, img, results))
+        except RuntimeError as e:
+            review_error = str(e).replace("`", "")
+    eyes = []
+    for r in results:
+        tone, title = verdict(r, review if r.is_eye else None)
+        ntone, ntitle, nwhy = next_step(r, review if r.is_eye else None)
+        model_title = verdict(r)[1]
+        eyes.append({"label": r.label, "is_eye": r.is_eye, "confident": r.confident,
+                     "verdict": {"tone": tone, "title": title, "model_only": model_title if model_title != title else None},
+                     "next": {"tone": ntone, "title": ntitle, "detail": nwhy},
+                     "probs": sorted(([c, round(p, 4)] for c, p in r.probs.items()), key=lambda kv: -kv[1]),
+                     "not_eye_prob": round(r.not_eye_prob, 4),
+                     "crop": data_uri(r.crop), "heat": data_uri(heat_overlay(r)) if r.is_eye else None})
+    return {"warnings": warnings, "eyes": eyes, "ai": who, "review": review_json(review, who) if review else None,
+            "review_error": review_error,
+            "review_skipped": mode != LOCAL and not any(r.is_eye for r in results)}
+
+
+def _open(upload: UploadFile) -> Image.Image:
+    try:
+        return ec.load_photo(io.BytesIO(upload.file.read()))  # load_photo handles HEIC and phone rotation
+    except Exception:
+        raise HTTPException(400, "This file couldn't be opened as a photo. Use JPG, PNG or HEIC.")
+
+
+@app.get("/")
+def index():
+    return FileResponse(WEB / "index.html")
+
+
+@app.post("/api/preview")
+def preview(photo: UploadFile = File(...)):
+    return {"thumb": data_uri(_open(photo), 240)}
+
+
+@app.post("/api/check")
+def check(photo: UploadFile = File(...), mode: str = Form(LOCAL), key: str = Form("")):
+    if mode not in MODES:
+        raise HTTPException(400, "Unknown way to check.")
+    return check_photo(_open(photo), mode, key.strip() or None)
+
+
+@app.post("/api/setup")
+def setup(mode: str = Form(...), key: str = Form("")):
+    if mode == API:
+        ok, msg = ec.claude_connection(key.strip() or None)
+    elif mode in (CLAUDE_SUB, CHATGPT_SUB):
+        ok, msg = ec.helper_status(mode)
     else:
-        badge = f'<span class="badge bad">Resembles {esc(r.top)} ({p:.0%})</span>'
-    bars = "".join(
-        f'<div class="bar"><span>{esc(c)}</span><div class="track"><div class="fill{" top " + c if c == r.top else ""}" '
-        f'style="width:{v * 100:.0f}%"></div></div><span>{v:.0%}</span></div>'
-        for c, v in sorted(r.probs.items(), key=lambda kv: -kv[1]))
-    tip = "" if r.confident else '<div class="note">The model isn\'t sure. Retake the photo in daylight, without flash, eye in focus.</div>'
-    return (f'<div class="eye"><figure><img src="{data_uri(r.crop)}"><figcaption>{esc(r.label)}</figcaption></figure>'
-            f'<figure><img src="{data_uri(heat_overlay(r))}"><figcaption>where the model looked</figcaption></figure>'
-            f'<div class="info">{badge}{bars}{tip}</div></div>')
+        ok, msg = True, "Nothing to set up."
+    return {"ok": ok, "message": msg.replace("`", "")}
 
 
-def review_html(rv: ec.ClaudeReview, who: str) -> str:
-    text, cls = URGENCY[rv.urgency]
-    out = [f'<div class="ai"><div class="head"><b>{who}\'s review</b><span class="badge {cls}">{text}</span></div>']
-    if not rv.is_eye_photo:
-        out.append(f"<p>⚠️ {who} doesn't think this is an eye photo.</p>")
-    out.append(f"<p>{esc(rv.summary)} <i>{esc(rv.urgency_reason)}</i></p>")
-    if rv.findings:
-        out.append("<ul>" + "".join(
-            f"<li><b>{esc(f.observation)}</b> - {esc(f.location)}. Could be "
-            f"{esc(', '.join(f.possible_conditions) or 'nothing specific')} <span class=\"conf\">({f.confidence} confidence)</span></li>"
-            for f in rv.findings) + "</ul>")
-    if rv.looks_normal:
-        out.append(f'<div class="ok">✓ Looks fine: {esc(", ".join(rv.looks_normal))}</div>')
-    out.append(f'<div class="meta">Trained model: {esc(rv.classifier_comment)}<br>'
-               f'Photo: {esc(rv.photo_quality)}. {esc(rv.photo_quality_notes)}<br>'
-               f'AI reviews aren\'t measured like the trained model.</div></div>')
-    return "".join(out)
+def free_port(start: int = 7860) -> int:
+    for port in range(start, start + 50):
+        with socket.socket() as s:
+            if s.connect_ex(("127.0.0.1", port)) != 0:
+                return port
+    raise RuntimeError("No free port between 7860 and 7909.")
 
 
-def check(files, mode, key, progress=gr.Progress()):
-    if not files:
-        return '<div class="card">Add at least one photo first (step 2).</div>'
-    cards = []
-    for i, path in enumerate(files):
-        name = esc(path.rsplit("/", 1)[-1])
-        progress(i / len(files), desc=f"Checking {name}")
-        try:
-            photo = ec.load_photo(path)
-        except Exception:
-            cards.append(f'<div class="card"><h3>{name}</h3>Couldn\'t open this file as a photo.</div>')
-            continue
-        warnings, results = ec.quality_warnings(photo), ec.classify(photo)
-        body = "".join(eye_html(r) for r in results)
-        if warnings:
-            body = f'<div class="note">⚠️ Photo: {esc("; ".join(warnings))}</div>' + body
-        if mode != LOCAL and any(r.is_eye for r in results):
-            who = AI_NAME[mode]
-            progress((i + 0.5) / len(files), desc=f"Asking {who} about {name} (up to a minute)")
-            try:
-                review = (ec.claude_review(photo, results, api_key=(key or "").strip() or None) if mode == API
-                          else ec.subscription_review(mode, photo, results))
-                body += review_html(review, who)
-            except RuntimeError as e:
-                body += f'<div class="ai">⚠️ {esc(str(e).replace("`", ""))}</div>'
-        elif mode != LOCAL:
-            body += f'<div class="ai note">{AI_NAME[mode]} skipped: no eye was recognised, so the photo wasn\'t sent.</div>'
-        cards.append(f'<div class="card"><h3>{name}</h3>{body}</div>')
-    return "".join(cards)
+def self_check() -> None:
+    """python app.py --self-check : the next-step rules, including the urgent case no test photo triggers."""
+    def eye(top="normal", confident=True, is_eye=True):
+        return ec.EyeResult(label="eye", crop=Image.new("RGB", (8, 8)), probs={top: 0.9}, top=top, confident=confident,
+                            is_eye=is_eye, not_eye_prob=0.1, heatmap=np.zeros((2, 2)), model_input=np.zeros((2, 2, 3)))
+    def rv(urgency):
+        return ec.ClaudeReview(is_eye_photo=True, photo_quality="good", photo_quality_notes="", findings=[], looks_normal=[],
+                               classifier_comment="", urgency=urgency, urgency_reason="Reason.", summary="")
+    assert next_step(eye(), None)[0] == "good"
+    assert next_step(eye(), rv("urgent_care_today"))[0] == "urgent"           # AI urgency beats a normal model result
+    assert next_step(eye("cataract"), rv("nothing_notable"))[0] == "warn"     # a model finding is never waved away
+    assert next_step(eye(), rv("routine_eye_exam"))[0] == "info"
+    assert next_step(eye(confident=False), None)[1] == "Retake the photo."
+    assert next_step(eye(is_eye=False), None)[0] == "neutral"
+    assert verdict(eye("stye")) == ("warn", "Resembles stye")
+    assert verdict(eye(), rv("urgent_care_today")) == ("urgent", "Needs urgent care")  # top line never contradicts the next step
+    assert verdict(eye(), rv("see_eye_doctor_soon"))[1] == "Needs a closer look"
+    assert verdict(eye("stye"), rv("nothing_notable"))[1] == "Resembles stye"
+    print("self-check ok")
 
 
-def preview(files):
-    imgs = []
-    for f in files or []:
-        try:
-            imgs.append(f'<img src="{data_uri(ec.load_photo(f), 168)}">')  # load_photo converts HEIC, so it previews too
-        except Exception:
-            pass
-    return f'<div class="thumbs">{"".join(imgs)}</div>' if imgs else ""
-
-
-def status_html(ok: bool, msg: str) -> str:
-    return f'<span id="status-{"ok" if ok else "bad"}">{"✓" if ok else "✗"} {esc(msg.replace("`", ""))}</span>'
-
-
-def connect(key):
-    return status_html(*ec.claude_connection((key or "").strip() or None))
-
-
-def show_setup(mode):
-    return [gr.update(visible=mode == m) for m in (LOCAL, CLAUDE_SUB, CHATGPT_SUB, API)]
-
-
-SETUP = {
-    LOCAL: "**Nothing to set up.** Your photos never leave this computer. The model checks for cataract, "
-           "conjunctivitis, pterygium and stye.",
-    CLAUDE_SUB: "**Uses your Claude Pro or Max plan, with Claude Opus.** It also looks for things the model "
-                "wasn't trained on, such as a blood patch, yellow whites or a drooping lid. No extra cost: it counts "
-                "toward your plan's usage.\n\n**Set up once:**\n"
-                "1. Install Claude Code: [claude.com/claude-code](https://claude.com/claude-code)\n"
-                "2. Open a terminal, type `claude` and sign in with your Claude account.\n"
-                "3. Click **Check setup** below.",
-    CHATGPT_SUB: "**Uses your ChatGPT Plus or Pro plan.** It also looks for things the model wasn't trained on, "
-                 "such as a blood patch, yellow whites or a drooping lid. No extra cost: it counts toward your plan's "
-                 "usage.\n\n**Set up once:**\n"
-                 "1. Install Codex, OpenAI's command-line tool: "
-                 "[developers.openai.com/codex/cli](https://developers.openai.com/codex/cli)\n"
-                 "2. Open a terminal, type `codex login` and sign in with your ChatGPT account.\n"
-                 "3. Click **Check setup** below.",
-    API: "**Pay per photo (a few cents) with an Anthropic Console account**, for people without a Claude plan. "
-         "Create one at [platform.claude.com](https://platform.claude.com).\n\n**Set up once, either:**\n"
-         "- Create a key on the [API keys page](https://platform.claude.com/settings/keys) and paste it below "
-         "(kept in this page's memory only, never saved), **or**\n"
-         "- In a terminal, run `ant auth login` ([install `ant`](https://github.com/anthropics/anthropic-cli)) "
-         "and leave the box empty.",
-}
-PRIVACY = "🔒 Each photo with an eye in it is sent to {co} for the review. Photos that aren't eyes are never sent."
-
-
-with gr.Blocks(title="Eye check") as demo:
-    gr.HTML('<div id="hero"><h1>👁️ Eye check</h1><p>Take a clear photo of an eye and get a quick screening in '
-            'seconds. Add an AI review from your own Claude or ChatGPT plan for a deeper look.</p>'
-            '<div class="pills"><span>📷 Phone photo</span><span>🧠 Trained model</span>'
-            '<span>✨ Optional AI review</span><span>🔒 Private by default</span></div></div>')
-
-    gr.HTML('<div class="step-title"><b>1</b>Choose how to check</div>')
-    mode = gr.Radio(MODES, value=LOCAL, show_label=False, elem_id="mode")
-    with gr.Group(elem_classes="setup") as local_box:
-        gr.Markdown(SETUP[LOCAL])
-    with gr.Group(visible=False, elem_classes="setup") as claude_box:
-        gr.Markdown(SETUP[CLAUDE_SUB] + "\n\n" + PRIVACY.format(co="Anthropic"))
-        claude_btn = gr.Button("Check setup", size="sm")
-        claude_status = gr.HTML()
-    with gr.Group(visible=False, elem_classes="setup") as chatgpt_box:
-        gr.Markdown(SETUP[CHATGPT_SUB] + "\n\n" + PRIVACY.format(co="OpenAI"))
-        chatgpt_btn = gr.Button("Check setup", size="sm")
-        chatgpt_status = gr.HTML()
-    with gr.Group(visible=False, elem_classes="setup") as api_box:
-        gr.Markdown(SETUP[API] + "\n\n" + PRIVACY.format(co="Anthropic"))
-        with gr.Row():
-            key_box = gr.Textbox(placeholder="sk-ant-...  (leave empty if you used ant auth login)", type="password",
-                                 show_label=False, scale=4)
-            connect_btn = gr.Button("Check setup", scale=1, size="sm")
-        status = gr.HTML()
-
-    gr.HTML('<div class="step-title"><b>2</b>Add eye photos</div><div class="step-sub">Daylight, no flash, eye in '
-            'focus. One eye filling the photo, or your face from about 30 cm. JPG, PNG or iPhone HEIC.</div>')
-    files = gr.File(file_count="multiple", type="filepath", file_types=["image", ".heic", ".HEIC"],
-                    show_label=False, height=150)
-    thumbs = gr.HTML()
-
-    gr.HTML('<div class="step-title"><b>3</b>Get your results</div>')
-    run = gr.Button("Check my eyes", variant="primary", elem_id="check-btn")
-    results = gr.HTML()
-    gr.HTML('<div id="foot"><b>Not a medical device and not a diagnosis.</b> A phone photo shows only the outside of '
-            'the eye; glaucoma and retina problems can\'t be seen. If anything worries you, or you have pain or '
-            'vision changes, see an eye doctor. · '
-            '<a href="https://github.com/pafumat/eye-disease-detector" target="_blank">How it works</a></div>')
-
-    mode.change(show_setup, mode, [local_box, claude_box, chatgpt_box, api_box])
-    claude_btn.click(lambda: status_html(*ec.helper_status(CLAUDE_SUB)), None, claude_status)
-    chatgpt_btn.click(lambda: status_html(*ec.helper_status(CHATGPT_SUB)), None, chatgpt_status)
-    files.change(preview, files, thumbs)
-    connect_btn.click(connect, key_box, status)
-    key_box.submit(connect, key_box, status)
-    run.click(check, [files, mode, key_box], results)
-
-if __name__ == "__main__":
+if __name__ == "__main__" and "--self-check" in sys.argv:
+    self_check()
+elif __name__ == "__main__":
     print("Loading the eye model...", flush=True)
     ec.load_model()  # download (first run only) and load before the page opens
-    theme = gr.themes.Soft(primary_hue="teal", radius_size="lg")
-    demo.launch(inbrowser=True, prevent_thread_lock=True, theme=theme, css=CSS, quiet=True, footer_links=["settings"])  # local only: 127.0.0.1, no share link
-    print(f"\n  Eye check is running. Open this address if no browser tab appeared:\n\n      {demo.local_url}\n\n"
+    port = free_port()
+    url = f"http://127.0.0.1:{port}/"
+    threading.Timer(1.2, webbrowser.open, [url]).start()
+    print(f"\n  Eye check is running. Open this address if no browser tab appeared:\n\n      {url}\n\n"
           "  Keep this window open while you use it. Press Ctrl+C to stop.\n", flush=True)
-    demo.block_thread()
+    uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")  # local only, never 0.0.0.0

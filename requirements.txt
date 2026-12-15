@@ -9,7 +9,9 @@ opencv-contrib-python>=5.1
 mediapipe>=1.4
 anthropic>=2.21
 pydantic>=2.14
-gradio>=6.33
+fastapi>=0.168
+uvicorn>=0.57
+python-multipart>=0.0.20
 # notebook / training only
 datasets>=5.2
 matplotlib>=3.11
