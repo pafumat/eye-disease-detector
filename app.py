@@ -14,9 +14,10 @@ from PIL import Image
 
 import eyecheck as ec
 
-LOCAL, CLAUDE = "local", "claude"
+LOCAL, SUB, CLAUDE = "local", "subscription", "claude"
 MODES = [("🖥️  Trained model only - free, private, runs on this computer", LOCAL),
-         ("✨  Trained model + Claude - a deeper look for things the model wasn't trained on", CLAUDE)]
+         ("⭐  Trained model + Claude Opus with my Claude subscription (Pro or Max, through Claude Code)", SUB),
+         ("✨  Trained model + Claude with an API account (pay per photo) for things the model wasn't trained on", CLAUDE)]
 URGENCY = {"nothing_notable": ("Nothing notable", "good"), "routine_eye_exam": ("Mention at your next eye exam", "blue"),
            "see_eye_doctor_soon": ("See an eye doctor soon", "warn"), "urgent_care_today": ("Seek urgent care today", "bad")}
 md = MarkdownIt()
@@ -50,7 +51,7 @@ CSS = """
 .claude {border-top: 1px dashed var(--border-color-primary); margin-top: 12px; padding-top: 10px;}
 .thumbs {display: flex; gap: 8px; flex-wrap: wrap;}
 .thumbs img {width: 84px; height: 84px; object-fit: cover; border-radius: 8px;}
-#claude-box {padding: 12px 16px;}
+#claude-box, #sub-box {padding: 12px 16px;}
 #status-ok {color: #2e9e5b; font-weight: 600;} #status-bad {color: #d64545; font-weight: 600;}
 """
 
@@ -123,13 +124,15 @@ def check(files, mode, key, progress=gr.Progress()):
         body = "".join(eye_html(r) for r in results)
         if warnings:
             body = f'<div class="note">⚠️ Photo: {esc("; ".join(warnings))}</div>' + body
-        if mode == CLAUDE and any(r.is_eye for r in results):
+        if mode in (SUB, CLAUDE) and any(r.is_eye for r in results):
             progress((i + 0.5) / len(files), desc=f"Asking Claude about {name} (up to a minute)")
             try:
-                body += review_html(ec.claude_review(photo, results, api_key=(key or "").strip() or None))
+                review = (ec.claude_code_review(photo, results) if mode == SUB
+                          else ec.claude_review(photo, results, api_key=(key or "").strip() or None))
+                body += review_html(review)
             except RuntimeError as e:
                 body += f'<div class="claude">⚠️ {esc(str(e).replace("`", ""))}</div>'
-        elif mode == CLAUDE:
+        elif mode in (SUB, CLAUDE):
             body += '<div class="claude note">Claude skipped: no eye was recognised, so the photo wasn\'t sent.</div>'
         cards.append(f'<div class="card"><h3>{name}</h3>{body}</div>')
     return "".join(cards)
@@ -150,8 +153,13 @@ def connect(key):
     return f'<span id="status-{"ok" if ok else "bad"}">{"✓" if ok else "✗"} {esc(msg.replace("`", ""))}</span>'
 
 
+def check_sub():
+    ok, msg = ec.claude_code_available()
+    return f'<span id="status-{"ok" if ok else "bad"}">{"✓" if ok else "✗"} {esc(msg.replace("`", ""))}</span>'
+
+
 def show_connection(mode):
-    return gr.update(visible=mode == CLAUDE)
+    return gr.update(visible=mode == SUB), gr.update(visible=mode == CLAUDE)
 
 
 with gr.Blocks(title="Eye check") as demo:
@@ -160,13 +168,23 @@ with gr.Blocks(title="Eye check") as demo:
 
     gr.HTML('<div class="step-title">1 · Choose how to check</div>')
     mode = gr.Radio(MODES, value=LOCAL, show_label=False, elem_id="mode")
+    with gr.Group(visible=False, elem_id="sub-box") as sub_box:
+        gr.Markdown(
+            "**Use your Claude subscription.** Claude Opus looks for things the model wasn't trained on, such as "
+            "a blood patch, yellowish whites, eyelid crusting or a drooping lid. It runs through **Claude Code** on "
+            "this computer and counts toward your Pro or Max usage limits, with no extra charge. Each photo with an "
+            "eye in it is **sent to Anthropic**.\n\n"
+            "**One-time setup:** [install Claude Code](https://claude.com/claude-code), run `claude` in a terminal "
+            "and choose to sign in with your Claude account. Then click **Check Claude Code**.")
+        sub_btn = gr.Button("Check Claude Code")
+        sub_status = gr.HTML('<span class="note">Not checked yet.</span>')
     with gr.Group(visible=False, elem_id="claude-box") as claude_box:
         gr.Markdown(
             "**Connect Claude.** Claude looks for things the model wasn't trained on, such as a blood patch, "
             "yellowish whites, eyelid crusting or a drooping lid. Each photo you check is **sent to Anthropic** "
             "and costs a few cents on your **Anthropic Console** account.\n\n"
-            "ℹ️ A Claude.ai Pro or Max subscription can't be connected to other apps. This needs a Console "
-            "account (pay as you go), which you can create at [platform.claude.com](https://platform.claude.com).\n\n"
+            "ℹ️ This option uses a Console account (pay as you go), which you can create at "
+            "[platform.claude.com](https://platform.claude.com). Have a Pro or Max subscription? Pick the option above instead.\n\n"
             "**Option A: sign in in your browser (recommended).** In a terminal, run `ant auth login`, then click "
             "**Check connection**. ([Install the `ant` tool](https://github.com/anthropics/anthropic-cli))\n\n"
             "**Option B: paste an API key.** Create one on the "
@@ -194,7 +212,8 @@ with gr.Blocks(title="Eye check") as demo:
                 "changes, see an eye doctor. "
                 "[Project page and how it works](https://github.com/pafumat/eye-disease-detector)")
 
-    mode.change(show_connection, mode, claude_box)
+    mode.change(show_connection, mode, [sub_box, claude_box])
+    sub_btn.click(check_sub, None, sub_status)
     files.change(preview, files, thumbs)
     connect_btn.click(connect, key_box, status)
     key_box.submit(connect, key_box, status)

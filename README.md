@@ -31,7 +31,8 @@ On the first run, the trained model (about 110 MB) and two small face-finding mo
 
 1. **Choose how to check.**
    - **Trained model only:** free and private. Nothing leaves your computer.
-   - **Trained model + Claude:** Claude also reviews the photo, looking for things the model wasn't trained on (a blood patch, yellowish whites, eyelid crusting, a drooping lid). See *Connecting Claude* below.
+   - **Trained model + Claude Opus with my Claude subscription:** Claude Opus also reviews the photo, looking for things the model wasn't trained on (a blood patch, yellowish whites, eyelid crusting, a drooping lid). It runs through Claude Code on your Pro or Max plan. See *Connecting Claude* below.
+   - **Trained model + Claude with an API account:** the same review, paid per photo on an Anthropic Console account.
 2. **Add your eye photos.** Drag them in or click to browse. JPG, PNG and iPhone HEIC all work, and several at once is fine. Thumbnails appear so you can check you picked the right ones.
 3. **Click "Check my eyes".** Each eye gets a result card: the verdict, a heat-map of where the model looked, how much the eye resembles each condition, photo-quality warnings and, in Claude mode, Claude's review with an urgency level.
 
@@ -39,12 +40,16 @@ On the first run, the trained model (about 110 MB) and two small face-finding mo
 
 ## Connecting Claude
 
-Claude's review uses an **Anthropic Console** account (pay as you go, a few cents per photo). A Claude.ai Pro or Max subscription can't be connected to other apps; the Console is a separate account you can create at [platform.claude.com](https://platform.claude.com).
+There are two ways to get Claude's review.
+
+**With a Claude subscription (Pro or Max).** The app asks [Claude Code](https://claude.com/claude-code) on your computer to do the review with Claude Opus, so it counts toward your plan's usage limits with no extra charge. One-time setup: install Claude Code, run `claude` in a terminal, and sign in with your Claude account. Then pick the subscription option in the app and click **Check Claude Code**. Claude Code is only allowed to read the one photo, from a temporary folder that is deleted afterwards. Each review takes about 15 to 60 seconds.
+
+**With an Anthropic Console account (pay as you go, a few cents per photo).** The Console is a separate account you can create at [platform.claude.com](https://platform.claude.com).
 
 1. **Recommended: sign in in your browser.** Install the [Anthropic CLI](https://github.com/anthropics/anthropic-cli) (`brew install anthropics/tap/ant` on macOS), run `ant auth login`, then click **Check connection** in the app. There's no key to copy.
 2. **Or paste an API key.** Create one on the [API keys page](https://platform.claude.com/settings/keys), paste it into the app and click **Check connection**. The key stays in the page's memory and is never saved. You can also `export ANTHROPIC_API_KEY=...` before starting the app.
 
-**Check connection** makes a free test call; no photo is sent. **Privacy:** in Claude mode, each photo where an eye is found is sent to Anthropic's API. Photos rejected as "not an eye" are never sent. Choose "Trained model only" to keep everything on your computer.
+**Check connection** makes a free test call; no photo is sent. **Privacy:** in both Claude modes, each photo where an eye is found is sent to Anthropic's API. Photos rejected as "not an eye" are never sent. Choose "Trained model only" to keep everything on your computer.
 
 ## How it works
 

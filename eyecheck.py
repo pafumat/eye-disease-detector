@@ -5,9 +5,13 @@ Used by both the notebook and app.py so they behave identically.
 from __future__ import annotations
 
 import atexit
-import os
 import base64
 import io
+import json
+import os
+import shutil
+import subprocess
+import tempfile
 import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -340,6 +344,60 @@ def claude_review(img: Image.Image, results: list[EyeResult], api_key: str | Non
     if response.parsed_output is None:
         raise RuntimeError(f"Claude returned no usable review (stop reason: {response.stop_reason}).")
     return response.parsed_output
+
+
+def claude_code_available() -> tuple[bool, str]:
+    """Is the Claude Code command installed? Signing in is checked by the first review."""
+    exe = shutil.which("claude")
+    if not exe:
+        return False, "Claude Code isn't installed. Install it from https://claude.com/claude-code, run `claude` once to sign in with your Claude subscription, then try again."
+    try:
+        v = subprocess.run([exe, "--version"], capture_output=True, text=True, timeout=30).stdout.strip()
+    except Exception as e:
+        return False, f"Claude Code is installed but didn't start: {e}"
+    return True, f"Claude Code found ({v}). Reviews use your Claude subscription."
+
+
+def claude_code_review(img: Image.Image, results: list[EyeResult], timeout: int = 600) -> ClaudeReview:
+    """Same review as claude_review, but through the local Claude Code CLI, so it runs on the user's own
+    Claude subscription (Pro/Max) instead of API billing. The photo still goes to Anthropic.
+    Claude Code only gets the Read tool, confined to a temp folder holding the photo."""
+    exe = shutil.which("claude")
+    if not exe:
+        raise RuntimeError(claude_code_available()[1])
+    classifier_text = "\n".join(
+        f"- {r.label}: {r.verdict}; all classes: " + ", ".join(f"{c} {p:.0%}" for c, p in r.probs.items())
+        for r in results)
+    with tempfile.TemporaryDirectory() as tmp:
+        photo = Path(tmp) / "eye.jpg"
+        im = img.convert("RGB"); im.thumbnail((1568, 1568)); im.save(photo, quality=92)
+        prompt = (f"Read the image file {photo} with the Read tool, then review it.\n\n"
+                  f"Trained classifier output:\n{classifier_text}\n\nReview this eye photo.")
+        env = {k: v for k, v in os.environ.items() if k not in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")}  # force the subscription sign-in
+        cmd = [exe, "-p", prompt, "--model", "opus", "--output-format", "json",
+               "--json-schema", json.dumps(ClaudeReview.model_json_schema()),
+               "--append-system-prompt", SYSTEM_PROMPT,
+               "--tools", "Read", "--allowedTools", "Read", "--permission-mode", "dontAsk",
+               "--setting-sources", "", "--strict-mcp-config", "--no-session-persistence"]
+        try:
+            out = subprocess.run(cmd, cwd=tmp, env=env, capture_output=True, text=True, timeout=timeout)
+        except subprocess.TimeoutExpired:
+            raise RuntimeError("Claude Code took too long to answer. Try again.")
+    try:
+        data = json.loads(out.stdout)
+    except json.JSONDecodeError:
+        err = (out.stderr or out.stdout).strip()[-400:]
+        raise RuntimeError(f"Claude Code didn't return a review. {err or 'No output.'} "
+                           "If you haven't yet, run `claude` in a terminal once and sign in with your subscription.")
+    if data.get("is_error"):
+        msg = str(data.get("result") or data.get("subtype") or "unknown error")
+        if "login" in msg.lower() or "auth" in msg.lower():
+            msg += " Run `claude` in a terminal and sign in with your Claude subscription."
+        raise RuntimeError(f"Claude Code error: {msg}")
+    structured = data.get("structured_output")
+    if structured is None:
+        raise RuntimeError("Claude Code returned no structured review. Update Claude Code (`claude update`) and try again.")
+    return ClaudeReview.model_validate(structured)
 
 
 def review_to_markdown(r: ClaudeReview) -> str:
