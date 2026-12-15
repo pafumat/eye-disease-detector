@@ -22,7 +22,7 @@ def result_figure(name: str, r: ec.EyeResult, warnings: list[str]) -> Image.Imag
     ax[0].imshow(r.crop); ax[0].axis("off"); ax[0].set_title(f"{name}: {r.label}", fontsize=9)
     ax[1].imshow(r.model_input); ax[1].imshow(r.heatmap, cmap="jet", alpha=0.4); ax[1].axis("off")
     ax[1].set_title("where the model looked", fontsize=9)
-    ax[2].barh(list(r.probs), list(r.probs.values()), color=["#E45756" if c == r.top else "#4C78A8" for c in r.probs])
+    ax[2].barh(list(r.probs), list(r.probs.values()), color=["#E45756" if c == r.top and r.is_eye else "#4C78A8" for c in r.probs])
     ax[2].set_xlim(0, 1); ax[2].axvline(ec.UNSURE_BELOW, ls="--", c="grey"); ax[2].set_title("resemblance to each class", fontsize=9)
     fig.suptitle(r.verdict + ("\nPhoto warnings: " + "; ".join(warnings) if warnings else ""), fontsize=11)
     fig.tight_layout()
@@ -48,7 +48,9 @@ def check(files, use_claude: bool, api_key: str):
         for r in results:
             gallery.append((result_figure(name, r, warnings), f"{name}: {r.label}: {r.verdict}"))
             report.append(f"- **Trained model** ({r.label}): {r.verdict}")
-        if use_claude:
+        if use_claude and not any(r.is_eye for r in results):
+            report.append("\nClaude skipped: no eye was recognised in this photo.")
+        elif use_claude:
             try:
                 review = ec.claude_review(photo, results, api_key=api_key.strip() or None)
                 report.append("\n**Claude second opinion** (not measured like the trained model)\n\n" + ec.review_to_markdown(review))

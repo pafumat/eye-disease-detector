@@ -26,17 +26,19 @@ register_heif_opener()  # iPhone .HEIC photos
 os.environ.setdefault("GLOG_minloglevel", "2")  # hide MediaPipe start-up chatter
 
 ROOT = Path(__file__).parent
-MODEL_PATH = ROOT / "models" / "eye_classifier.pt"
+MODEL_PATH = ROOT / "models" / "eye_classifier_v1.1.pt"  # versioned, so an update downloads the new file
 LANDMARKER_PATH = ROOT / "models" / "face_landmarker.task"
 DETECTOR_PATH = ROOT / "models" / "blaze_face_short_range.tflite"
 # Where first-time users download the files from (the trained model is attached to the GitHub release).
-MODEL_URL = "https://github.com/pafumat/eye-disease-detector/releases/download/v1.0/eye_classifier.pt"
+MODEL_URL = "https://github.com/pafumat/eye-disease-detector/releases/download/v1.1/eye_classifier_v1.1.pt"
 LANDMARKER_URL = "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task"
 DETECTOR_URL = "https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite"
 
 IMG_SIZE = 224
 MEAN, STD = (0.485, 0.456, 0.406), (0.229, 0.224, 0.225)
 UNSURE_BELOW = 0.60
+NOT_EYE = "not_an_eye"   # 6th class: anything that isn't an eye
+NOT_EYE_ABOVE = 0.50     # reject the photo when the model is at least this sure it isn't an eye
 DEVICE = "mps" if torch.backends.mps.is_available() else "cuda" if torch.cuda.is_available() else "cpu"
 
 eval_tf = T.Compose([T.Resize(IMG_SIZE), T.CenterCrop(IMG_SIZE), T.ToTensor(), T.Normalize(MEAN, STD)])
@@ -191,14 +193,18 @@ def unnormalize(x: torch.Tensor) -> np.ndarray:
 class EyeResult:
     label: str                      # which eye / "eye"
     crop: Image.Image               # what the model saw (before resizing)
-    probs: dict[str, float]         # class -> probability
+    probs: dict[str, float]         # eye class -> probability (the 5 eye classes, summing to 1)
     top: str
     confident: bool
+    is_eye: bool                    # False when the model thinks this isn't an eye at all
+    not_eye_prob: float
     heatmap: np.ndarray = field(repr=False)
     model_input: np.ndarray = field(repr=False)  # 224x224 RGB the heat-map lines up with
 
     @property
     def verdict(self) -> str:
+        if not self.is_eye:
+            return f"doesn't look like an eye ({self.not_eye_prob:.0%} sure) - upload a clear close-up of an eye"
         p = self.probs[self.top]
         return f"{self.top} ({p:.0%})" if self.confident else f"inconclusive (top guess {self.top} {p:.0%}) - retake the photo"
 
@@ -211,11 +217,15 @@ def classify(img: Image.Image) -> list[EyeResult]:
         x = eval_tf(crop)[None].to(DEVICE)
         with torch.no_grad():
             p = ((model(x).softmax(1) + model(torch.flip(x, dims=[3])).softmax(1)) / 2)[0].cpu().numpy()
-        top = int(p.argmax())
+        eye_ix = [i for i, c in enumerate(model.classes) if c != NOT_EYE]
+        p_not = float(p[model.classes.index(NOT_EYE)]) if NOT_EYE in model.classes else 0.0
+        pe = p[eye_ix] / p[eye_ix].sum()            # condition probabilities among the eye classes
+        top = int(pe.argmax())
         results.append(EyeResult(
-            label=label, crop=crop, probs={c: float(v) for c, v in zip(model.classes, p)},
-            top=model.classes[top], confident=bool(p[top] >= UNSURE_BELOW),
-            heatmap=gradcam(model, x, top), model_input=unnormalize(x[0])))
+            label=label, crop=crop, probs={model.classes[i]: float(v) for i, v in zip(eye_ix, pe)},
+            top=model.classes[eye_ix[top]], confident=bool(pe[top] >= UNSURE_BELOW),
+            is_eye=p_not < NOT_EYE_ABOVE, not_eye_prob=p_not,
+            heatmap=gradcam(model, x, eye_ix[top]), model_input=unnormalize(x[0])))
     return results
 
 
