@@ -5,9 +5,13 @@ Used by both the notebook and app.py so they behave identically.
 from __future__ import annotations
 
 import atexit
-import os
 import base64
 import io
+import json
+import os
+import shutil
+import subprocess
+import tempfile
 import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -235,39 +239,46 @@ CLAUDE_MODEL = "claude-opus-5-5"
 
 
 class Finding(BaseModel):
-    observation: str                 # what is visible, in plain words
-    location: str                    # e.g. "white of the eye, outer corner", "upper eyelid"
-    possible_conditions: list[str]   # conditions this could be consistent with
+    observation: str                 # max ~12 words, plain language
+    location: str                    # 2-5 words, e.g. "white of eye, outer corner"
+    possible_conditions: list[str]   # 1-3 condition names
     confidence: Literal["low", "medium", "high"]
 
 
-class ClaudeReview(BaseModel):
+class ClaudeReview(BaseModel):  # used for every AI helper (Claude or ChatGPT); name kept for compatibility
     is_eye_photo: bool
     photo_quality: Literal["good", "acceptable", "poor"]
-    photo_quality_notes: str
-    findings: list[Finding]
-    classifier_comment: str          # agreement / disagreement with the trained model, and why
+    photo_quality_notes: str         # one short sentence
+    findings: list[Finding]          # at most 4, most important first; empty if nothing notable
+    looks_normal: list[str]          # parts checked that look fine, 1-3 words each, e.g. "cornea", "eyelids"
+    classifier_comment: str          # one sentence: agree or disagree with the trained model, and why
     urgency: Literal["nothing_notable", "routine_eye_exam", "see_eye_doctor_soon", "urgent_care_today"]
-    urgency_reason: str
-    summary: str                     # 2-4 plain-language sentences for a non-expert
+    urgency_reason: str              # one short sentence
+    summary: str                     # at most 2 short sentences for a non-expert
 
 
 SYSTEM_PROMPT = """You review close-up photos of human eyes for a screening tool. You are not diagnosing; you describe what is visible and how worrying it looks, so the person can decide whether to see an eye doctor.
 
-The tool has a trained image classifier that only knows five classes: normal, cataract, conjunctivitis, pterygium, stye. Your job is to catch what it cannot. Look carefully at everything visible, for example:
-- white of the eye: redness pattern (diffuse, around the iris, one patch), blood patch (subconjunctival haemorrhage), yellow tint (possible jaundice), growths, pinguecula, discharge
-- cornea and iris: clouding, white or grey ring (arcus), spots, irregular pupil shape
-- pupil: grey or white appearance, size difference between the two eyes if both are visible
-- eyelids and lashes: swelling, bumps, crusting (blepharitis), drooping lid (ptosis), lid turned in or out, yellow plaques (xanthelasma), growths or sores
-- alignment of the two eyes if both are visible
+The tool has a trained image classifier that only knows five classes: normal, cataract, conjunctivitis, pterygium, stye. Your job is to catch what it cannot. Check everything visible:
+- white of the eye: redness pattern, blood patch (subconjunctival haemorrhage), yellow tint (possible jaundice), pinguecula, growths, discharge
+- cornea and iris: clouding, white or grey ring (arcus), spots, irregular pupil
+- pupil: grey or white look, size difference between the eyes if both show
+- eyelids and lashes: swelling, bumps, crusting (blepharitis), drooping lid (ptosis), lid turned in or out, yellow plaques (xanthelasma), sores
+- alignment of the two eyes if both show
 
 Rules:
-- Report only what you can actually see. Normal variation (small visible blood vessels, slight redness, reflections from lights or flash) is not a finding; say so when relevant.
-- If nothing notable is visible, return no findings and urgency "nothing_notable".
-- Be honest about photo limits: blur, lighting, flash glare, angle, or a crop that hides part of the eye.
-- Treat the classifier result as one input. Say whether you agree and why; disagree when the photo supports it.
-- Use "urgent_care_today" only for signs such as a very red painful-looking eye with a cloudy cornea, a pupil of very different size, visible injury, or a chemical-looking burn.
-- Write for a non-expert, in short plain sentences. Never present a finding as a diagnosis."""
+- Report only what you can actually see. Normal variation (small blood vessels, slight redness, reflections, iris freckles) is not a finding.
+- If nothing notable is visible: no findings, urgency "nothing_notable".
+- Use "urgent_care_today" only for signs such as a very red painful-looking eye with a cloudy cornea, very unequal pupils, visible injury, or a chemical-looking burn.
+- Treat the classifier result as one input; disagree when the photo supports it.
+- Never present a finding as a diagnosis.
+
+Be brief. The person reads this on a phone. Follow the length limits exactly:
+- summary: at most 2 short sentences.
+- urgency_reason, classifier_comment, photo_quality_notes: one short sentence each (under 20 words).
+- findings: at most 4, most important first; observation under 12 words; location 2-5 words; 1-3 possible conditions.
+- looks_normal: up to 6 parts that look fine, 1-3 words each.
+Plain words, no jargon without a short explanation, no repetition between fields."""
 
 
 def _to_jpeg_b64(img: Image.Image, max_side: int = 1568) -> str:
@@ -342,20 +353,123 @@ def claude_review(img: Image.Image, results: list[EyeResult], api_key: str | Non
     return response.parsed_output
 
 
+# --- Subscription helpers: run the review through a command-line tool the person is already signed in to ---
+# Claude Code uses a Claude Pro/Max plan; Codex uses a ChatGPT Plus/Pro plan. The photo still goes to that company.
+HELPERS = {
+    "claude_code": {"name": "Claude Code", "exe": "claude", "install": "https://claude.com/claude-code",
+                    "signin": "run `claude` in a terminal and sign in with your Claude account"},
+    "codex": {"name": "Codex (ChatGPT)", "exe": "codex", "install": "https://developers.openai.com/codex/cli",
+              "signin": "run `codex login` in a terminal and sign in with your ChatGPT account"},
+}
+
+
+def _strict(schema: dict) -> dict:
+    """OpenAI structured output wants additionalProperties false on every object."""
+    if isinstance(schema, dict):
+        if schema.get("type") == "object":
+            schema["additionalProperties"] = False
+            schema["required"] = list(schema.get("properties", {}))
+        for v in schema.values():
+            _strict(v)
+    elif isinstance(schema, list):
+        for v in schema:
+            _strict(v)
+    return schema
+
+
+def helper_status(helper: str) -> tuple[bool, str]:
+    """Is the tool installed (and, for Codex, signed in)? Claude Code's sign-in is checked by the first review."""
+    h = HELPERS[helper]
+    exe = shutil.which(h["exe"])
+    if not exe:
+        return False, f"{h['name']} isn't installed. Install it ({h['install']}), then {h['signin']}."
+    try:
+        if helper == "codex":
+            r = subprocess.run([exe, "login", "status"], capture_output=True, text=True, timeout=30)
+            if r.returncode != 0:
+                return False, f"Codex is installed but not signed in: {h['signin']}."
+            return True, f"Codex is signed in ({(r.stdout or r.stderr).strip()[:80]}). Reviews use your ChatGPT plan."
+        v = subprocess.run([exe, "--version"], capture_output=True, text=True, timeout=30).stdout.strip()
+    except Exception as e:
+        return False, f"{h['name']} is installed but didn't start: {e}"
+    return True, f"Claude Code found ({v}). Reviews use your Claude plan."
+
+
+def claude_code_available() -> tuple[bool, str]:
+    return helper_status("claude_code")
+
+
+def _classifier_text(results: list[EyeResult]) -> str:
+    return "\n".join(f"- {r.label}: {r.verdict}; all classes: " + ", ".join(f"{c} {p:.0%}" for c, p in r.probs.items())
+                     for r in results)
+
+
+def subscription_review(helper: str, img: Image.Image, results: list[EyeResult], timeout: int = 600) -> ClaudeReview:
+    """The same review as claude_review, run through Claude Code or Codex so it uses the person's own plan.
+    The tool only gets read access to a temp folder holding the photo, which is deleted afterwards."""
+    h = HELPERS[helper]
+    exe = shutil.which(h["exe"])
+    if not exe:
+        raise RuntimeError(helper_status(helper)[1])
+    task = f"Trained classifier output:\n{_classifier_text(results)}\n\nReview this eye photo."
+    with tempfile.TemporaryDirectory() as tmp:
+        photo = Path(tmp) / "eye.jpg"
+        im = img.convert("RGB"); im.thumbnail((1568, 1568)); im.save(photo, quality=92)
+        if helper == "claude_code":
+            env = {k: v for k, v in os.environ.items() if k not in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")}  # use the plan, not an API key
+            cmd = [exe, "-p", f"Read the image file {photo} with the Read tool, then review it.\n\n{task}",
+                   "--model", "opus", "--output-format", "json",
+                   "--json-schema", json.dumps(ClaudeReview.model_json_schema()),
+                   "--append-system-prompt", SYSTEM_PROMPT,
+                   "--tools", "Read", "--allowedTools", "Read", "--permission-mode", "dontAsk",
+                   "--setting-sources", "", "--strict-mcp-config", "--no-session-persistence"]
+        else:  # shortcut: Codex flags from its docs, not run here (no Codex sign-in on the dev machine); verify on first use
+            schema, out_file = Path(tmp) / "schema.json", Path(tmp) / "review.json"
+            schema.write_text(json.dumps(_strict(ClaudeReview.model_json_schema())))
+            env = {k: v for k, v in os.environ.items() if k not in ("OPENAI_API_KEY", "CODEX_API_KEY")}
+            cmd = [exe, "exec", f"{SYSTEM_PROMPT}\n\n{task}\nThe photo is attached.", "--image", str(photo),
+                   "--output-schema", str(schema), "--output-last-message", str(out_file),
+                   "--sandbox", "read-only", "--skip-git-repo-check", "--ephemeral"]
+        try:
+            out = subprocess.run(cmd, cwd=tmp, env=env, capture_output=True, text=True, timeout=timeout)
+        except subprocess.TimeoutExpired:
+            raise RuntimeError(f"{h['name']} took too long to answer. Try again.")
+        hint = f"If you haven't yet, {h['signin']}."
+        if helper == "codex":
+            if out.returncode != 0 or not out_file.exists():
+                raise RuntimeError(f"Codex didn't return a review. {(out.stderr or out.stdout).strip()[-300:]} {hint}")
+            try:
+                return ClaudeReview.model_validate_json(out_file.read_text())
+            except Exception as e:
+                raise RuntimeError(f"Codex's answer wasn't in the expected format ({e.__class__.__name__}). Try again.")
+    try:
+        data = json.loads(out.stdout)
+    except json.JSONDecodeError:
+        raise RuntimeError(f"Claude Code didn't return a review. {(out.stderr or out.stdout).strip()[-300:] or 'No output.'} {hint}")
+    if data.get("is_error"):
+        raise RuntimeError(f"Claude Code error: {data.get('result') or data.get('subtype')}. {hint}")
+    if data.get("structured_output") is None:
+        raise RuntimeError("Claude Code returned no structured review. Update it (`claude update`) and try again.")
+    return ClaudeReview.model_validate(data["structured_output"])
+
+
+def claude_code_review(img: Image.Image, results: list[EyeResult], timeout: int = 600) -> ClaudeReview:
+    return subscription_review("claude_code", img, results, timeout)
+
+
+URGENCY_TEXT = {"nothing_notable": "Nothing notable", "routine_eye_exam": "Mention at your next eye exam",
+                "see_eye_doctor_soon": "See an eye doctor soon", "urgent_care_today": "Seek urgent care today"}
+
+
 def review_to_markdown(r: ClaudeReview) -> str:
-    urgency = {"nothing_notable": "Nothing notable", "routine_eye_exam": "Mention at your next routine eye exam",
-               "see_eye_doctor_soon": "See an eye doctor soon", "urgent_care_today": "Seek urgent care today"}[r.urgency]
-    lines = [f"**{urgency}** - {r.urgency_reason}", "", r.summary, ""]
+    lines = [f"**{URGENCY_TEXT[r.urgency]}** - {r.urgency_reason}", "", r.summary, ""]
     if not r.is_eye_photo:
-        lines.insert(0, "⚠️ Claude doesn't think this is an eye photo.\n")
-    if r.findings:
-        lines.append("**What Claude noticed**")
-        for f in r.findings:
-            cond = ", ".join(f.possible_conditions) or "no specific condition"
-            lines.append(f"- {f.observation} ({f.location}) - could fit: {cond} [{f.confidence} confidence]")
-        lines.append("")
-    lines += [f"**About the trained model's result:** {r.classifier_comment}",
-              f"**Photo quality:** {r.photo_quality} - {r.photo_quality_notes}"]
+        lines.insert(0, "⚠️ The AI doesn't think this is an eye photo.\n")
+    for f in r.findings:
+        lines.append(f"- **{f.observation}** ({f.location}) - could be {', '.join(f.possible_conditions) or 'nothing specific'}, {f.confidence} confidence")
+    if r.looks_normal:
+        lines.append(f"\n✓ Looks fine: {', '.join(r.looks_normal)}")
+    lines += ["", f"*Trained model:* {r.classifier_comment}  ", f"*Photo:* {r.photo_quality} - {r.photo_quality_notes}"]
     return "\n".join(lines)
 
 
@@ -365,7 +479,9 @@ if __name__ == "__main__":  # self-check on synthetic input: python eyecheck.py
     assert len(eyes) == 1 and eyes[0][1].size == (480, 480), "no-face fallback should centre-square the photo"
     assert quality_warnings(blank), "flat image should be flagged as blurry"
     md = review_to_markdown(ClaudeReview(is_eye_photo=True, photo_quality="good", photo_quality_notes="sharp",
-                                         findings=[], classifier_comment="agrees", urgency="nothing_notable",
+                                         findings=[], looks_normal=["cornea"], classifier_comment="agrees", urgency="nothing_notable",
                                          urgency_reason="looks healthy", summary="No visible problems."))
     assert "Nothing notable" in md
+    strict = _strict(ClaudeReview.model_json_schema())
+    assert strict["additionalProperties"] is False and strict["$defs"]["Finding"]["additionalProperties"] is False
     print("self-check ok")
