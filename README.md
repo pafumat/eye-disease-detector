@@ -29,27 +29,31 @@ On the first run, the trained model (about 110 MB) and two small face-finding mo
 
 ### Using the app
 
-1. **Choose how to check.**
-   - **Trained model only:** free and private. Nothing leaves your computer.
-   - **Trained model + Claude Opus with my Claude subscription:** Claude Opus also reviews the photo, looking for things the model wasn't trained on (a blood patch, yellowish whites, eyelid crusting, a drooping lid). It runs through Claude Code on your Pro or Max plan. See *Connecting Claude* below.
-   - **Trained model + Claude with an API account:** the same review, paid per photo on an Anthropic Console account.
-2. **Add your eye photos.** Drag them in or click to browse. JPG, PNG and iPhone HEIC all work, and several at once is fine. Thumbnails appear so you can check you picked the right ones.
-3. **Click "Check my eyes".** Each eye gets a result card: the verdict, a heat-map of where the model looked, how much the eye resembles each condition, photo-quality warnings and, in Claude mode, Claude's review with an urgency level.
+1. **Choose how to check.** Pick one of four cards:
+   - **🖥️ Trained model only:** free and private. Nothing leaves your computer.
+   - **🟠 Claude subscription:** adds a short review by Claude Opus on your Claude Pro or Max plan.
+   - **🟢 ChatGPT subscription:** adds the same review by ChatGPT on your ChatGPT Plus or Pro plan.
+   - **🔑 Anthropic API key:** the Claude review, paid per photo, for people without a plan.
+
+   The AI review looks for things the trained model doesn't know, such as a blood patch, yellowish whites, eyelid crusting or a drooping lid. It gives an urgency level, up to four findings, the parts that look fine, and whether it agrees with the model. Each choice shows its own setup steps and a **Check setup** button.
+2. **Add your eye photos.** Drag them in or click to browse. JPG, PNG and iPhone HEIC all work, and several at once is fine.
+3. **Click "Check my eyes".** Each eye gets a card: the verdict, a heat-map of where the model looked, how much the eye resembles each condition and, if you chose an AI, its review.
 
 **For good photos:** use daylight with no flash (flash glare can look like a cataract). Take either one eye filling most of the frame with the eyelids visible, or the whole face from about 30 cm (each eye is then found and checked separately). Make sure the eye is in focus.
 
-## Connecting Claude
+## Connecting an AI account
 
-There are two ways to get Claude's review.
+You only do this once. The subscription options work through the company's own command-line tool, which you sign in to with your normal account. The app hands the tool one photo in a temporary folder that only it can read, and deletes the folder afterwards. A review takes about 15 to 60 seconds and counts toward your plan's usage, with no extra charge.
 
-**With a Claude subscription (Pro or Max).** The app asks [Claude Code](https://claude.com/claude-code) on your computer to do the review with Claude Opus, so it counts toward your plan's usage limits with no extra charge. One-time setup: install Claude Code, run `claude` in a terminal, and sign in with your Claude account. Then pick the subscription option in the app and click **Check Claude Code**. Claude Code is only allowed to read the one photo, from a temporary folder that is deleted afterwards. Each review takes about 15 to 60 seconds.
+| You have | Set up once | Then in the app |
+|---|---|---|
+| **Claude Pro or Max** | Install [Claude Code](https://claude.com/claude-code), open a terminal, run `claude` and sign in with your Claude account. | Pick **Claude subscription**, click **Check setup**. |
+| **ChatGPT Plus or Pro** | Install [Codex](https://developers.openai.com/codex/cli), OpenAI's command-line tool, then run `codex login` and sign in with your ChatGPT account. | Pick **ChatGPT subscription**, click **Check setup**. |
+| **No plan (pay per photo)** | Create an Anthropic Console account at [platform.claude.com](https://platform.claude.com). Then either run `ant auth login` ([install `ant`](https://github.com/anthropics/anthropic-cli); `brew install anthropics/tap/ant` on macOS), or create a key on the [API keys page](https://platform.claude.com/settings/keys). | Pick **Anthropic API key**, paste the key (or leave it empty after `ant auth login`), click **Check setup**. |
 
-**With an Anthropic Console account (pay as you go, a few cents per photo).** The Console is a separate account you can create at [platform.claude.com](https://platform.claude.com).
+**Privacy:** with any AI option, each photo where an eye is found is sent to that company (Anthropic or OpenAI). Photos rejected as "not an eye" are never sent. A pasted API key stays in the page's memory and is never saved. Choose "Trained model only" to keep everything on your computer.
 
-1. **Recommended: sign in in your browser.** Install the [Anthropic CLI](https://github.com/anthropics/anthropic-cli) (`brew install anthropics/tap/ant` on macOS), run `ant auth login`, then click **Check connection** in the app. There's no key to copy.
-2. **Or paste an API key.** Create one on the [API keys page](https://platform.claude.com/settings/keys), paste it into the app and click **Check connection**. The key stays in the page's memory and is never saved. You can also `export ANTHROPIC_API_KEY=...` before starting the app.
-
-**Check connection** makes a free test call; no photo is sent. **Privacy:** in both Claude modes, each photo where an eye is found is sent to Anthropic's API. Photos rejected as "not an eye" are never sent. Choose "Trained model only" to keep everything on your computer.
+**Status:** the Claude options have been tested end to end. The ChatGPT option follows Codex's documented commands but hasn't been tested with a ChatGPT account yet. If it fails, the error message says what went wrong; please open an issue.
 
 ## How it works
 
@@ -61,7 +65,7 @@ There are two ways to get Claude's review.
 | Eye check | A 6th class, `not_an_eye`, trained on everyday photos, close-ups of other face parts (all skin tones) and blank images; the photo is rejected when the model is at least 50% sure it isn't an eye | `eyecheck.classify` |
 | Classifier | ConvNeXt-Tiny fine-tuned on the eye photos; averages each photo with its mirror image; below 60% confidence it says "inconclusive" | `eyecheck.classify` |
 | Heat-map | Grad-CAM showing which regions drove the answer | `eyecheck.gradcam` |
-| Claude review | Claude Opus 5.5 gets the photo and the classifier's output, and returns structured findings, an urgency level and a plain-language summary | `eyecheck.claude_review` |
+| AI review | Claude Opus 5.5 (or ChatGPT through Codex) gets the photo and the classifier's output, and returns structured findings, an urgency level and a plain-language summary | `eyecheck.claude_review` |
 
 ## The training notebook
 
